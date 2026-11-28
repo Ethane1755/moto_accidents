@@ -36,6 +36,7 @@ python3 -m venv .venv
 | typhoon | `src/typhoon.py` | 颱風警報期間的特例分析：事故率比、各次颱風實際 vs 預期、機車占比 |
 | police_wet | `src/police_wet.py` | 以警方天候／路面狀態加權估計路面濕的效果 |
 | validate | `src/validate.py` | 樣本外驗證（2023–2024 配適、預測 2025） |
+| forecast | `src/forecast_2026.py` | 預測 2026 年每公里事故（2026 辦公日曆、平均降雨，年度水準同 2025） |
 | severity | `src/severity.py` | 事故嚴重度 Logistic 迴歸（A1 vs A2） |
 | lighting | `src/lighting.py` | 夜間路燈狀態與雨天（2023 年 7 月起的警方路燈欄位） |
 | hotspots | `src/hotspots.py` | 250 m 網格 Getis-Ord Gi\* 熱點、EB 超額事故排名、路名擷取、互動地圖 |
@@ -62,6 +63,7 @@ python3 -m venv .venv
   - `lighting_rain.csv`、`lighting_severity.csv`：夜間路燈分析
   - `typhoon_irr.csv`、`typhoon_events.csv`、`typhoon_results.json`：颱風特例
   - `oos_metrics.csv`、`oos_monthly.csv`、`oos_calibration.csv`、`oos_per_km.csv`：樣本外驗證（含每公里預測）
+  - `forecast_2026_per_km.csv`、`forecast_2026.json`：2026 年預測
   - `road_rates_per_km.csv`、`intersection_equivalence.csv`、`road_class_police_vs_osm.csv`：道路暴露量
   - `severity_or.csv`、`severity_crude.csv`：事故嚴重度
   - `hotspots_top20.csv`、`hotspots_eb_top20.csv`：件數與超額事故前 20 名
@@ -76,7 +78,7 @@ python3 -m venv .venv
 
 - 內政部警政署「112／113／114 年傷亡道路交通事故資料」（政府資料開放平臺 167905、172969、177136）
 - 交通部中央氣象署 CODiS 氣候觀測資料查詢服務（逐時觀測）
-- 行政院人事行政總處「中華民國政府行政機關辦公日曆表」（資料集 14718）
+- 行政院人事行政總處「中華民國政府行政機關辦公日曆表」（資料集 14718；2023–2025 建模，2026 年僅用於預測）
 - 內政部國土測繪中心「鄉鎮市區界線（TWD97 經緯度）」（資料集 7441）
 - 中央氣象署颱風資料庫「颱風警報列表」
 - OpenStreetMap 路網（Geofabrik 台灣圖資），© OpenStreetMap contributors，ODbL；地圖底圖同

@@ -116,12 +116,22 @@ def main() -> None:
         json.dumps(res, ensure_ascii=False, indent=2, default=float))
 
 
-def per_km() -> pd.DataFrame:
-    """2025 accidents per km by county × OSM road class: predicted vs observed."""
-    cells = pd.read_parquet(PROCESSED / "panel_main_noroad.parquet")[DIMS + ["exposure", "ym"]]
-    grid = pd.MultiIndex.from_product([ROAD_FORM_ORDER, OSM_CLASSES],
+def road_grid() -> pd.DataFrame:
+    return pd.MultiIndex.from_product([ROAD_FORM_ORDER, OSM_CLASSES],
                                       names=["road_form", "road_class"]).to_frame(index=False)
-    cells = cells.merge(grid, how="cross")
+
+
+def osm_class_km() -> pd.Series:
+    """Length (km) of each county × OSM road class in the main network."""
+    return (pd.read_csv(OUT_TABLES / "road_rates_per_km.csv")
+              .query("network.str.startswith('主要') and county != '合計'", engine="python")
+              .set_index(["county", "osm_class"])["km"])
+
+
+def osm_panel() -> pd.DataFrame:
+    """The main panel with the road dimension rebuilt from OSM road classes."""
+    cells = pd.read_parquet(PROCESSED / "panel_main_noroad.parquet")[DIMS + ["exposure", "ym"]]
+    cells = cells.merge(road_grid(), how="cross")
     acc = pd.read_parquet(PROCESSED / "accidents_classified.parquet")
     osm = pd.read_parquet(PROCESSED / "accidents_osm.parquet")["osm_class"]
     acc["road_class"] = acc.join(osm)["osm_class"].fillna("未配對")
@@ -132,6 +142,12 @@ def per_km() -> pd.DataFrame:
     road_class = panel["road_class"].copy()          # prep() would recode it to police classes
     panel = prep(panel)
     panel["road_class"] = pd.Categorical(road_class, categories=OSM_CLASSES)
+    return panel
+
+
+def per_km() -> pd.DataFrame:
+    """2025 accidents per km by county × OSM road class: predicted vs observed."""
+    panel = osm_panel()
     train = panel[panel["year"].isin(TRAIN_YEARS)].reset_index(drop=True)
     test = panel[panel["year"] == TEST_YEAR].reset_index(drop=True)
     f = no_year(F_M1)
@@ -142,9 +158,7 @@ def per_km() -> pd.DataFrame:
     test["var"] = test["mu"] + a * test["mu"] ** 2
     pred = test.groupby(["county", "road_class"], observed=True)[["mu", "var", "y"]].sum()
     hist = train.groupby(["county", "road_class"], observed=True)["y"].sum() / len(TRAIN_YEARS)
-    km = (pd.read_csv(OUT_TABLES / "road_rates_per_km.csv")
-            .query("network.str.startswith('主要') and county != '合計'", engine="python")
-            .set_index(["county", "osm_class"])["km"])
+    km = osm_class_km()
     rows = []
     for (county, cls), r in pred.iterrows():
         if cls == "未配對":

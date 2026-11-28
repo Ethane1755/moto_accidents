@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-11-28T23:38:27.169472</dc:date>
+    <dc:date>2026-11-29T00:09:02.763885</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -886,7 +886,7 @@ L 161.329246 349.92
 L 161.329246 217.342585 
 L 47.9232 217.342585 
 z
-" clip-path="url(#p2e40b913de)" style="fill: #9aa3af"/>
+" clip-path="url(#p9848010863)" style="fill: #9aa3af"/>
    </g>
    <g id="patch_4">
     <path d="M 230.836177 349.92 
@@ -894,7 +894,7 @@ L 344.242223 349.92
 L 344.242223 113.5296 
 L 230.836177 113.5296 
 z
-" clip-path="url(#p2e40b913de)" style="fill: #2a78d6"/>
+" clip-path="url(#p9848010863)" style="fill: #2a78d6"/>
    </g>
    <g id="patch_5">
     <path d="M 413.749154 349.92 
@@ -902,7 +902,7 @@ L 527.1552 349.92
 L 527.1552 262.391401 
 L 413.749154 262.391401 
 z
-" clip-path="url(#p2e40b913de)" style="fill: #eb6834"/>
+" clip-path="url(#p9848010863)" style="fill: #eb6834"/>
    </g>
    <g id="patch_6">
     <path d="M 23.9616 349.92 
@@ -1530,7 +1530,7 @@ L 760.369246 349.92
 L 760.369246 313.726662 
 L 646.9632 313.726662 
 z
-" clip-path="url(#p148590f73b)" style="fill: #9aa3af"/>
+" clip-path="url(#p32577e51ad)" style="fill: #9aa3af"/>
    </g>
    <g id="patch_9">
     <path d="M 829.876177 349.92 
@@ -1538,7 +1538,7 @@ L 943.282223 349.92
 L 943.282223 308.277959 
 L 829.876177 308.277959 
 z
-" clip-path="url(#p148590f73b)" style="fill: #2a78d6"/>
+" clip-path="url(#p32577e51ad)" style="fill: #2a78d6"/>
    </g>
    <g id="patch_10">
     <path d="M 1012.789154 349.92 
@@ -1546,7 +1546,7 @@ L 1126.1952 349.92
 L 1126.1952 284.401259 
 L 1012.789154 284.401259 
 z
-" clip-path="url(#p148590f73b)" style="fill: #eb6834"/>
+" clip-path="url(#p32577e51ad)" style="fill: #eb6834"/>
    </g>
    <g id="patch_11">
     <path d="M 623.0016 349.92 
@@ -1648,10 +1648,10 @@ z
   </g>
  </g>
  <defs>
-  <clipPath id="p2e40b913de">
+  <clipPath id="p9848010863">
    <rect x="23.9616" y="54.432" width="527.1552" height="295.488"/>
   </clipPath>
-  <clipPath id="p148590f73b">
+  <clipPath id="p32577e51ad">
    <rect x="623.0016" y="54.432" width="527.1552" height="295.488"/>
   </clipPath>
  </defs>

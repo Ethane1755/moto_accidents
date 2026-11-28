@@ -113,6 +113,7 @@ def draw_roads(ax, roads, main_lw=2.2, minor_lw=1.0):
 
 # ------------------------------------------------------------------ township map
 def township_map():
+    """Full-height map for the opening slide (1080 × 1000 px, legend inset)."""
     acc = pd.read_parquet(PROCESSED / "accidents_classified.parquet")
     per_year = acc.groupby("township").size() / 3
     bins = [0, 100, 500, 1000, 2000, 4000, 1e9]
@@ -120,13 +121,11 @@ def township_map():
     ramp = ["#6E9FDD", "#A8C7EE", "#DCE8F7", "#F8D3BF", "#EE8A5C", "#C4501F"]   # low → high
     idx = np.digitize(per_year, bins[1:-1])
     colors = {t: ramp[i] for t, i in zip(per_year.index, idx)}
-    fig = fig_px(960, 620)
-    ax = fig.add_axes([0, 0, 0.72, 1])
-    draw_towns(ax, colors=colors, lw=1.0)
-    for f in towns():                                   # 東區 sits in a dark district
-        pass
-    map_axes(ax, 120.80, 121.42, 24.48, 24.97)
-    offsets = {"北區": (-0.05, 0.012), "香山區": (-0.05, -0.012)}
+    fig = fig_px(1080, 1000)
+    ax = fig.add_axes([0, 0, 1, 1])
+    draw_towns(ax, colors=colors, lw=1.2)
+    map_axes(ax, 120.80, 121.42, 24.46, 24.99)
+    offsets = {"北區": (-0.055, 0.014), "香山區": (-0.055, -0.014)}
     nudge = {"峨眉鄉": (-0.004, 0.0), "北埔鄉": (0.014, -0.006)}
     for f in towns():
         t = f["properties"]["town"]
@@ -135,23 +134,21 @@ def township_map():
         dx, dy = offsets.get(t, (0, 0))
         x, y = x + nudge.get(t, (0, 0))[0], y + nudge.get(t, (0, 0))[1]
         v = per_year.get(t, 0)
-        dark = v >= 4000
-        col = "#FCFCFB" if dark and t not in offsets else INK
+        col = "#FCFCFB" if v >= 4000 and t not in offsets else INK
         if t == "東區":
             y -= 0.004
         if t in ("北區", "香山區"):
             ax.plot([x, x + dx * 0.8], [y, y + dy * 0.8], color=MUTED, lw=1)
-        ax.text(x + dx, y + dy, t, ha="center", va="center", fontsize=17.5, color=col,
-                zorder=3)
-    lax = fig.add_axes([0.73, 0.06, 0.27, 0.66])
+        ax.text(x + dx, y + dy, t, ha="center", va="center", fontsize=20, color=col, zorder=3)
+    lax = fig.add_axes([0.02, 0.03, 0.3, 0.36])
     lax.axis("off")
     lax.set_xlim(0, 1)
     lax.set_ylim(0, len(labels) + 1.6)
-    lax.text(0, len(labels) + 0.9, "每年事故（件）", fontsize=18, color=BODY, va="center")
+    lax.text(0, len(labels) + 0.9, "每年事故（件）", fontsize=20, color=BODY, va="center")
     for i, (lab, c) in enumerate(zip(labels[::-1], ramp[::-1])):
         y = len(labels) - i - 0.2
-        lax.add_patch(Rectangle((0, y - 0.32), 0.16, 0.64, fc=c, ec="none"))
-        lax.text(0.24, y, lab, fontsize=17.5, color=BODY, va="center")
+        lax.add_patch(Rectangle((0, y - 0.34), 0.16, 0.68, fc=c, ec="none"))
+        lax.text(0.24, y, lab, fontsize=19, color=BODY, va="center")
     save(fig, "township_map.svg")
 
 
@@ -465,24 +462,36 @@ def severity():
 
 # ------------------------------------------------------------------ hotspot cells
 def hotspot_map():
+    """Full-height hotspot map for the opening chapter (1080 × 1000 px)."""
     cells = pd.read_csv(PROCESSED / "grid_cells.csv")
     dlon, dlat = CELL_M / M_PER_DEG_LON, CELL_M / M_PER_DEG_LAT
-    fig = fig_px(1000, 620)
+    fig = fig_px(1080, 1000)
     ax = fig.add_axes([0, 0, 1, 1])
     draw_towns(ax)
-    x0, x1, y0, y1 = 120.895, 121.095, 24.735, 24.858
+    x0, x1, y0, y1 = 120.895, 121.095, 24.712, 24.881
     norm = LogNorm(1, cells["n"].max())
     sub = cells[(cells["n"] >= 2) & cells["lon_c"].between(x0, x1) & cells["lat_c"].between(y0, y1)]
     for r in sub.itertuples():
         ax.add_patch(Rectangle((r.lon_min, r.lat_min), dlon, dlat, lw=0, fc=SEQ_CMAP(norm(r.n)),
                                zorder=1))
     for r in sub[sub["hotspot_fdr05"]].itertuples():
-        ax.add_patch(Rectangle((r.lon_min, r.lat_min), dlon, dlat, fill=False, ec=ORANGE, lw=1.1,
+        ax.add_patch(Rectangle((r.lon_min, r.lat_min), dlon, dlat, fill=False, ec=ORANGE, lw=1.4,
                                zorder=2))
-    for t, (x, y) in {"竹北市": (121.01, 24.848), "東區": (121.0, 24.775), "北區": (120.925, 24.82),
-                      "香山區": (120.92, 24.765), "竹東鎮": (121.075, 24.745)}.items():
-        ax.text(x, y, t, fontsize=19, color=INK, ha="center",
-                bbox=dict(boxstyle="round,pad=0.2", fc="#FCFCFB", ec="none", alpha=0.85))
+    for t, (x, y) in {"竹北市": (121.01, 24.852), "東區": (121.0, 24.775), "北區": (120.925, 24.82),
+                      "香山區": (120.92, 24.765), "竹東鎮": (121.075, 24.745),
+                      "湖口鄉": (121.03, 24.875), "寶山鄉": (121.03, 24.73)}.items():
+        ax.text(x, y, t, fontsize=22, color=INK, ha="center",
+                bbox=dict(boxstyle="round,pad=0.2", fc="#FCFCFB", ec="none", alpha=0.85), zorder=4)
+    lax = fig.add_axes([0.03, 0.03, 0.4, 0.1])
+    lax.axis("off")
+    lax.set_xlim(0, 10)
+    lax.set_ylim(0, 2)
+    lax.add_patch(Rectangle((-0.2, -0.05), 7.8, 1.9, fc="#FCFCFB", ec="none", alpha=0.92))
+    for i, c in enumerate(SEQ):
+        lax.add_patch(Rectangle((i * 0.5, 1.05), 0.5, 0.6, fc=c, ec="none"))
+    lax.text(3.8, 1.35, "事故越多越深", fontsize=19, color=BODY, va="center")
+    lax.add_patch(Rectangle((0, 0.1), 0.5, 0.6, fill=False, ec=ORANGE, lw=2))
+    lax.text(0.8, 0.4, "顯著熱點", fontsize=19, color=BODY, va="center")
     map_axes(ax, x0, x1, y0, y1)
     save(fig, "hotspot_map.svg")
 
@@ -622,6 +631,38 @@ def oos_per_km():
     save(fig, "oos_per_km.svg")
 
 
+# ------------------------------------------------------------------ 2026 forecast
+def forecast_2026():
+    o = pd.read_csv(OUT_TABLES / "forecast_2026_per_km.csv")
+    order = [("新竹市", "縣鄉道"), ("新竹市", "一般道路"), ("新竹市", "省道/快速道路"),
+             ("新竹縣", "省道/快速道路"), ("新竹縣", "縣鄉道"), ("新竹縣", "一般道路")]
+    fig = fig_px(1040, 600)
+    ax = fig.add_axes([0.24, 0.15, 0.66, 0.74])
+    for y, (c, cls) in enumerate(order[::-1]):
+        r = o[(o.county == c) & (o.road_class == cls)].iloc[0]
+        ax.plot([r.PI_low, r.PI_high], [y, y], color=BLUE, lw=12, alpha=0.3, solid_capstyle="round")
+        ax.plot(r.pred_per_km, y, "|", color=BLUE, ms=28, mew=4)
+        ax.plot(r.obs_2025_per_km, y, "o", color="#9AA3AF", ms=13, mec="#FCFCFB", mew=2)
+        ax.text(-0.02, y, f"{c} {cls.replace('/快速道路', '')}", transform=ax.get_yaxis_transform(),
+                ha="right", va="center", fontsize=20, color=INK)
+        ax.text(1.02, y, f"{r.pred_per_km:.1f}", transform=ax.get_yaxis_transform(), ha="left",
+                va="center", fontsize=22, color=BLUE_T, fontweight="bold")
+    ax.set_xscale("log")
+    ticks = [3, 5, 10, 20, 30]
+    ax.set_xticks(ticks, [f"{t:g}" for t in ticks])
+    ax.minorticks_off()
+    ax.set_xlim(3, 32)
+    ax.set_ylim(-0.6, 5.6)
+    ax.set_yticks([])
+    ax.spines["left"].set_visible(False)
+    ax.xaxis.grid(True)
+    ax.set_xlabel("每公里每年事故數（對數尺度）")
+    ax.plot([], [], "|", color=BLUE, ms=20, mew=4, label="2026 預測（淡藍 = 95% 區間）")
+    ax.plot([], [], "o", color="#9AA3AF", ms=12, label="2025 實際")
+    ax.legend(loc="lower left", fontsize=18, ncol=2, bbox_to_anchor=(-0.3, 1.0))
+    save(fig, "forecast_2026.svg")
+
+
 # ------------------------------------------------------------------ robustness
 def robust():
     eff = pd.read_csv(OUT_TABLES / "sensitivity_effects.csv")
@@ -672,4 +713,5 @@ if __name__ == "__main__":
     print(xidalu()[["name", "n"]])
     eb_points()
     oos_per_km()
+    forecast_2026()
     robust()

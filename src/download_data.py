@@ -135,7 +135,7 @@ def download_calendar() -> None:
     for res in meta["distribution"]:
         desc = res["resourceDescription"]
         roc = desc[:3]
-        if roc in ("112", "113", "114") and "Google" not in desc:
+        if roc in ("112", "113", "114", "115") and "Google" not in desc:   # 115 = 2026, forecast only
             # prefer a revised ("更新") release when the year has one
             if roc not in picks or "更新" in desc:
                 picks[roc] = res
