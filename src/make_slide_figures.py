@@ -236,7 +236,7 @@ def rain_by_hour():
     for h0, h1 in ((-0.5, 5.5), (17.5, 23.5)):
         ax.axvspan(h0, h1, color="#E7ECF3", zorder=0, lw=0)
     for h, v in enumerate(ratio):
-        c = ORANGE if v > 1 else "#9AA3AF"
+        c = ORANGE if v > 1 else "#86B2EA"
         ax.bar(h, np.log2(v), bottom=0, width=0.7, color=c, zorder=2)
     ax.axhline(0, color=INK, lw=1.2, zorder=3)
     ticks = [0.6, 0.8, 1, 1.25, 1.5, 2]
@@ -252,6 +252,8 @@ def rain_by_hour():
     ax.text(2.5, np.log2(1.95), "天黑", fontsize=18, color=BODY, ha="center")
     ax.text(20.5, np.log2(1.95), "天黑", fontsize=18, color=BODY, ha="center")
     ax.text(11.5, np.log2(1.95), "白天", fontsize=18, color=BODY, ha="center")
+    ax.text(7.6, np.log2(1.55), "↑ 下雨時事故較多", fontsize=20, color=ORANGE_T, ha="center", va="center")
+    ax.text(7.6, np.log2(0.68), "↓ 下雨時事故較少", fontsize=20, color=BLUE_T, ha="center", va="center")
     save(fig, "rain_by_hour.svg")
 
 
@@ -364,8 +366,8 @@ def model_fit():
     f = pd.read_csv(OUT_TABLES / "count_frequency_fit.csv").iloc[:9]
     fig = fig_px(1664, 520)
     ax = fig.add_axes([0.07, 0.15, 0.92, 0.72])
-    series = [("M0_Poisson", "#9AA3AF", "卜瓦松（只有主效果）"), ("M0_NB2", AQUA, "負二項（只有主效果）"),
-              ("M1_NB2", BLUE, "負二項＋結構交互項（主模型）")]
+    series = [("M0_Poisson", ORANGE, "卜瓦松（只有主效果）"), ("M0_NB2", "#9DC0EE", "負二項（只有主效果）"),
+              ("M1_NB2", BLUE_T, "負二項＋結構交互項（主模型）")]
     x = f["count"].to_numpy()
     w = 0.26
     for k, (col, c, lab) in enumerate(series):
