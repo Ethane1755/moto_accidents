@@ -15,6 +15,12 @@ Metrics on the 2025 cells
   * MAE and RMSE of cell counts
   * total predicted / observed (calibration-in-the-large)
   * coverage of 95% prediction intervals for the 24 county × month totals
+
+Per-kilometre prediction
+  The road dimension is rebuilt from the OSM class of each accident's
+  matched road (build_roads.py), so predicted 2025 accidents can be divided
+  by the length of that road class: predicted vs observed accidents per km
+  for county × OSM road class.
 """
 from __future__ import annotations
 
@@ -24,8 +30,11 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from config import OUT_TABLES, PERIOD_ORDER, PROCESSED
+from config import OUT_TABLES, PERIOD_ORDER, PROCESSED, ROAD_FORM_ORDER
 from fit_models import F_M0, F_M1, fit_nb, fit_poisson, prep
+
+OSM_CLASSES = ["一般道路", "省道/快速道路", "縣鄉道", "未配對"]
+DIMS = ["county", "year", "month", "period", "daytype", "light", "weather"]
 
 TRAIN_YEARS, TEST_YEAR = (2023, 2024), 2025
 CELL = ["county", "period", "daytype", "light", "weather", "road_form", "road_class"]
@@ -107,5 +116,53 @@ def main() -> None:
         json.dumps(res, ensure_ascii=False, indent=2, default=float))
 
 
+def per_km() -> pd.DataFrame:
+    """2025 accidents per km by county × OSM road class: predicted vs observed."""
+    cells = pd.read_parquet(PROCESSED / "panel_main_noroad.parquet")[DIMS + ["exposure", "ym"]]
+    grid = pd.MultiIndex.from_product([ROAD_FORM_ORDER, OSM_CLASSES],
+                                      names=["road_form", "road_class"]).to_frame(index=False)
+    cells = cells.merge(grid, how="cross")
+    acc = pd.read_parquet(PROCESSED / "accidents_classified.parquet")
+    osm = pd.read_parquet(PROCESSED / "accidents_osm.parquet")["osm_class"]
+    acc["road_class"] = acc.join(osm)["osm_class"].fillna("未配對")
+    keys = DIMS + ["road_form", "road_class"]
+    counts = acc.groupby(keys).size().rename("y").reset_index()
+    panel = cells.merge(counts, on=keys, how="left")
+    panel["y"] = panel["y"].fillna(0).astype(int)
+    road_class = panel["road_class"].copy()          # prep() would recode it to police classes
+    panel = prep(panel)
+    panel["road_class"] = pd.Categorical(road_class, categories=OSM_CLASSES)
+    train = panel[panel["year"].isin(TRAIN_YEARS)].reset_index(drop=True)
+    test = panel[panel["year"] == TEST_YEAR].reset_index(drop=True)
+    f = no_year(F_M1)
+    p = fit_poisson(f, train)
+    nb = fit_nb(f, train, start=np.append(p.params.to_numpy(), 0.05))
+    a = float(nb.params["alpha"])
+    test["mu"] = np.asarray(nb.predict(test, exposure=test["exposure"]))
+    test["var"] = test["mu"] + a * test["mu"] ** 2
+    pred = test.groupby(["county", "road_class"], observed=True)[["mu", "var", "y"]].sum()
+    hist = train.groupby(["county", "road_class"], observed=True)["y"].sum() / len(TRAIN_YEARS)
+    km = (pd.read_csv(OUT_TABLES / "road_rates_per_km.csv")
+            .query("network.str.startswith('主要') and county != '合計'", engine="python")
+            .set_index(["county", "osm_class"])["km"])
+    rows = []
+    for (county, cls), r in pred.iterrows():
+        if cls == "未配對":
+            continue
+        L = km[(county, cls)]
+        sd = np.sqrt(r["var"])
+        rows.append({"county": county, "road_class": cls, "km": L,
+                     "pred_per_km": r["mu"] / L, "PI_low": (r["mu"] - 1.96 * sd) / L,
+                     "PI_high": (r["mu"] + 1.96 * sd) / L, "obs_per_km": r["y"] / L,
+                     "hist_per_km": hist[(county, cls)] / L,
+                     "pred": r["mu"], "obs": int(r["y"]),
+                     "error_pct": 100 * (r["mu"] - r["y"]) / r["y"]})
+    out = pd.DataFrame(rows)
+    out.to_csv(OUT_TABLES / "oos_per_km.csv", index=False, encoding="utf-8-sig")
+    print(out.round(2).to_string(index=False))
+    return out
+
+
 if __name__ == "__main__":
     main()
+    per_km()

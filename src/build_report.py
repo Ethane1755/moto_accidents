@@ -83,6 +83,7 @@ def load() -> dict:
     d["lt_meta"] = json.loads((T / "lighting_meta.json").read_text())
     d["oos"] = rd("oos_metrics.csv").set_index("model")
     d["oos_m"] = rd("oos_monthly.csv")
+    d["oos_km"] = rd("oos_per_km.csv")
     d["road"] = rd("road_rates_per_km.csv")
     d["eq"] = rd("intersection_equivalence.csv")
     d["xt"] = rd("road_class_police_vs_osm.csv", index_col=0)
@@ -296,6 +297,9 @@ def model_section(d) -> str:
     om = d["oos_m"]
     nb = om[om.model == "M1 負二項"]
     city_mid = nb[(nb.county == "新竹市") & nb.month.between(5, 9)]
+    km_rows = [[r.county, r.road_class, f"{r.pred_per_km:.2f}", f"{r.PI_low:.2f}–{r.PI_high:.2f}",
+                f"{r.obs_per_km:.2f}", ("±0%" if abs(r.error_pct) < 0.5 else f"{r.error_pct:+.0f}%")]
+               for r in d["oos_km"].itertuples()]
     w = d["wald"]
     return f"""## 2. 模型
 
@@ -336,6 +340,11 @@ log E[事故數] = log(暴露時數) + β₀ + 時段 + 天候 + 光線 + 道路
 {table(["模型", "平均對數預測密度（越高越好）", "MAE", "RMSE", "預測總數 / 實際", "月總數 95% 預測區間涵蓋率"], oos_rows, "---|---:|---:|---:|---:|---:")}
 
 - **M1 負二項的預測最好**，M1 卜瓦松幾乎相同；兩者都明顯優於只有主效果的 M0 與歷史率基準。這表示結構項不是過度配適，而是確實改善了預測。
+- **每公里預測。** 把道路類別換成事故座標配對的 OSM 道路（§3.5），同一個 M1 負二項模型就能預測 2025 年各類道路每公里的事故數：
+
+{table(["縣市", "道路類別（OSM）", "預測（件/公里）", "95% 預測區間", "實際", "誤差"], km_rows, "---|---|---:|---:|---:|---:")}
+
+  縣鄉道幾乎完全命中；省道與新竹市一般道路高估約一成，和整體高估的原因相同。
 - 所有模型都高估 2025 年約 {pct(oos.loc['M1 負二項', 'pred_over_obs'] - 1, 0)}：2025 年事故整體減少，主要在新竹市 5–9 月（實際 {n0(city_mid.obs.sum())} 件，預測 {n0(city_mid.pred.sum())} 件）。月總數的預測區間涵蓋率只有 {pct(oos.loc['M1 負二項', 'PI95_coverage_monthly'], 0)}，低於 95%，也反映模型沒有納入的年度變化。
 
 {fig("fig9_out_of_sample.png", "樣本外驗證")}

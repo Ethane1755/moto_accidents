@@ -39,6 +39,7 @@ python3 -m venv .venv
 | lighting | `src/lighting.py` | 夜間路燈狀態與雨天（2023 年 7 月起的警方路燈欄位） |
 | hotspots | `src/hotspots.py` | 250 m 網格 Getis-Ord Gi\* 熱點、EB 超額事故排名、路名擷取、互動地圖 |
 | figures | `src/make_figures.py` | 圖 1–13 |
+| slides | `src/make_slide_figures.py` | 簡報用向量圖（`outputs/slides/*.svg`）：鄉鎮地圖、配對示意、西大路路口、超額事故路口等 |
 | report | `src/build_report.py` | 依輸出表格產生 `報告.md` |
 
 所有可調整的定義集中在 `src/config.py`，包括研究期間、測站清單、降雨門檻 0.5 mm、時段切點與道路分類。
@@ -46,6 +47,7 @@ python3 -m venv .venv
 ## 產出
 
 - `outputs/figures/`：圖 1 森林圖、圖 2 時刻 × 天候熱圖、圖 3 雨天效果分層、圖 4 模型比較、圖 5 月趨勢、圖 6 熱點地圖、圖 7 敏感度分析、圖 8 雨天騎乘量、圖 9 樣本外驗證、圖 10 道路暴露量、圖 11 事故嚴重度、圖 12 超額事故地圖、圖 13 警方記錄（路面濕與路燈）
+- `outputs/slides/`：簡報用 SVG（無標題、大字級、文字已轉為路徑）
 - `outputs/maps/hotspot_map.html`：互動熱點地圖（Leaflet，需連網載入底圖；可切換件數排名與超額事故排名）
 - `outputs/tables/`：
   - `irr_effects.csv`：報告用的 IRR（`NB2` 列為叢集穩健信賴區間）
@@ -57,7 +59,7 @@ python3 -m venv .venv
   - `qie_moto_share.csv`、`qie_moto_fault.csv`、`rain_exposure_breakeven.csv`：雨天機車占比、肇事比例與每位騎士風險換算
   - `police_wet_effects.csv`、`police_wet_probability.csv`：警方記錄加權的路面濕效果
   - `lighting_rain.csv`、`lighting_severity.csv`：夜間路燈分析
-  - `oos_metrics.csv`、`oos_monthly.csv`、`oos_calibration.csv`：樣本外驗證
+  - `oos_metrics.csv`、`oos_monthly.csv`、`oos_calibration.csv`、`oos_per_km.csv`：樣本外驗證（含每公里預測）
   - `road_rates_per_km.csv`、`intersection_equivalence.csv`、`road_class_police_vs_osm.csv`：道路暴露量
   - `severity_or.csv`、`severity_crude.csv`：事故嚴重度
   - `hotspots_top20.csv`、`hotspots_eb_top20.csv`：件數與超額事故前 20 名
