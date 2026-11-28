@@ -1,0 +1,62 @@
+{
+  "train_years": [
+    2023,
+    2024
+  ],
+  "test_year": 2025,
+  "n_test_cells": 18380,
+  "n_test_accidents": 18949,
+  "best_by_log_density": "M1 負二項",
+  "metrics": {
+    "M0 卜瓦松": {
+      "mean_log_pred_density": -0.5567083582094667,
+      "MAE": 0.5135089775515588,
+      "RMSE": 1.9216453581962984,
+      "pred_total": 19645.40696561568,
+      "obs_total": 18949,
+      "pred_over_obs": 1.0367516473489724,
+      "monthly_MAPE": 0.06210454376291804,
+      "PI95_coverage_monthly": 0.6666666666666666
+    },
+    "M0 負二項": {
+      "mean_log_pred_density": -0.4939305004531284,
+      "MAE": 0.7116923467826404,
+      "RMSE": 3.7846360733841498,
+      "pred_total": 20351.194021304334,
+      "obs_total": 18949,
+      "pred_over_obs": 1.0739983123808292,
+      "monthly_MAPE": 0.3529868622468301,
+      "PI95_coverage_monthly": 0.4166666666666667
+    },
+    "M1 卜瓦松": {
+      "mean_log_pred_density": -0.41232218844322843,
+      "MAE": 0.3443229363304492,
+      "RMSE": 1.241156690265576,
+      "pred_total": 19651.78390749811,
+      "obs_total": 18949,
+      "pred_over_obs": 1.0370881791914144,
+      "monthly_MAPE": 0.06224929871532662,
+      "PI95_coverage_monthly": 0.6666666666666666
+    },
+    "M1 負二項": {
+      "mean_log_pred_density": -0.41046721437416606,
+      "MAE": 0.34361251876465215,
+      "RMSE": 1.2480178053960083,
+      "pred_total": 19574.65203063473,
+      "obs_total": 18949,
+      "pred_over_obs": 1.033017680649888,
+      "monthly_MAPE": 0.05661218692065612,
+      "PI95_coverage_monthly": 0.7083333333333334
+    },
+    "歷史率（基準）": {
+      "mean_log_pred_density": -0.43295785568901746,
+      "MAE": 0.3669581974978174,
+      "RMSE": 1.2534112577244656,
+      "pred_total": 20158.805275424333,
+      "obs_total": 18949,
+      "pred_over_obs": 1.0638453361878903,
+      "monthly_MAPE": 0.09669351625448187,
+      "PI95_coverage_monthly": 0.375
+    }
+  }
+}

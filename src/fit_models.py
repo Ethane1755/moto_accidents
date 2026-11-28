@@ -13,6 +13,17 @@ Mean model (log link, offset = log exposure hours)
   without them the mean is misspecified and NB2 inflates α and distorts IRRs.
 
 Reported effects are linear combinations of M1 coefficients (see EFFECTS).
+
+Inference
+---------
+Cells are not independent: all road cells of a county × month × period ×
+day-type × light × weather cell share one exposure, and weather spells and
+holidays link cells within a month. Confidence intervals and Wald tests
+therefore use cluster-robust (sandwich) covariance with year-month clusters
+(36 clusters, small-sample corrected). Model-based and county × year-month
+clustered standard errors are reported for comparison (se_comparison.csv).
+Likelihood-ratio tests assume independence and are kept for model selection
+only; hypothesis tests use the clustered Wald tests.
 """
 from __future__ import annotations
 
@@ -133,16 +144,39 @@ def fit_zinb(nb_res, data):
 
 
 # ------------------------------------------------------------------ helpers
-def _names_beta_cov(res):
+def cluster_cov(res, groups) -> np.ndarray:
+    """Cluster-robust sandwich covariance H⁻¹ (Σ_g s_g s_gᵀ) H⁻¹ with the
+    usual G/(G−1)·(N−1)/(N−K) small-sample correction."""
+    params = np.asarray(res.params)
+    S = np.asarray(res.model.score_obs(params))
+    Hinv = np.linalg.pinv(-np.asarray(res.model.hessian(params)))
+    g = pd.factorize(np.asarray(groups))[0]
+    G = g.max() + 1
+    Sg = np.zeros((G, S.shape[1]))
+    np.add.at(Sg, g, S)
+    n, k = S.shape
+    return G / (G - 1) * (n - 1) / (n - k) * Hinv @ (Sg.T @ Sg) @ Hinv
+
+
+def _names_beta_cov(res, cov=None):
     names = list(res.model.exog_names)
     beta = pd.Series(np.asarray(res.params)[: len(names)], index=names)
-    cov = pd.DataFrame(np.asarray(res.cov_params())[: len(names), : len(names)],
-                       index=names, columns=names)
+    V = np.asarray(res.cov_params()) if cov is None else np.asarray(cov)
+    cov = pd.DataFrame(V[: len(names), : len(names)], index=names, columns=names)
     return names, beta, cov
 
 
-def lincom(res, weights: dict[str, float]) -> dict:
-    names, beta, cov = _names_beta_cov(res)
+def wald_block(res, cov, pattern) -> dict:
+    """Joint Wald test that every coefficient whose name matches `pattern` is 0."""
+    names, beta, V = _names_beta_cov(res, cov)
+    terms = [n for n in names if pattern(n)]
+    b = beta[terms].to_numpy()
+    W = float(b @ np.linalg.solve(V.loc[terms, terms].to_numpy(), b))
+    return {"chi2": W, "df": len(terms), "p_value": float(stats.chi2.sf(W, len(terms)))}
+
+
+def lincom(res, weights: dict[str, float], cov=None) -> dict:
+    names, beta, cov = _names_beta_cov(res, cov)
     c = pd.Series(0.0, index=names)
     for k, w in weights.items():
         if k in c.index:
@@ -150,16 +184,17 @@ def lincom(res, weights: dict[str, float]) -> dict:
     est = float(c @ beta)
     se = float(np.sqrt(c @ cov @ c))
     return {"IRR": np.exp(est), "CI_low": np.exp(est - 1.96 * se),
-            "CI_high": np.exp(est + 1.96 * se), "p_value": 2 * stats.norm.sf(abs(est / se))}
+            "CI_high": np.exp(est + 1.96 * se), "p_value": 2 * stats.norm.sf(abs(est / se)),
+            "se_log": se}
 
 
-def effects_table(res, model: str) -> pd.DataFrame:
-    return pd.DataFrame([{"model": model, "group": g, "level": lev, **lincom(res, w)}
+def effects_table(res, model: str, cov=None) -> pd.DataFrame:
+    return pd.DataFrame([{"model": model, "group": g, "level": lev, **lincom(res, w, cov)}
                          for g, lev, w in EFFECTS])
 
 
-def coef_table(res, model: str) -> pd.DataFrame:
-    names, beta, cov = _names_beta_cov(res)
+def coef_table(res, model: str, cov=None) -> pd.DataFrame:
+    names, beta, cov = _names_beta_cov(res, cov)
     se = np.sqrt(np.diag(cov))
     rows = []
     for (term, b), s in zip(beta.items(), se):
@@ -171,9 +206,24 @@ def coef_table(res, model: str) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def weather_rows(res, model: str, levels: list[str]) -> pd.DataFrame:
-    return pd.DataFrame([{"model": model, "level": lev, **lincom(res, {T("weather", lev): 1})}
-                         for lev in levels[1:]])
+def weather_rows(res, model: str, levels: list[str], cov=None) -> pd.DataFrame:
+    return pd.DataFrame([{"model": model, "level": lev,
+                          **lincom(res, {T("weather", lev): 1}, cov)} for lev in levels[1:]])
+
+
+def rain_by_light(res, cov) -> dict[str, dict]:
+    """Rain IRR in each light state from a model with light × weather."""
+    out = {}
+    for lev in LIGHT_ORDER:
+        w = {T("weather", "雨"): 1}
+        if lev != LIGHT_ORDER[0]:
+            w[I(T("light", lev), T("weather", "雨"))] = 1
+        out[lev] = lincom(res, w, cov)
+    return out
+
+
+def is_interaction(by: str):
+    return lambda n: n.startswith(f"{by}[T.") and n.endswith(":weather[T.雨]")
 
 
 def cameron_trivedi(y, mu):
@@ -216,13 +266,26 @@ def comp_row(name, k, llf, n, y, mu, var):
 
 
 # ------------------------------------------------------------------ main
+CLUSTER = "ym"                     # year-month clusters (36)
+SENS_PANELS = {                    # label → panel file (all with road dimensions)
+    "排除颱風警報期間": "panel_main_notyphoon",
+    "排除颱風與豪雨日": "panel_main_noextreme",
+    "交通量加權暴露": "panel_main_traffic",
+}
+BREAKEVEN_R = [1.0, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5]
+
+
 def main() -> None:
     out: dict = {}
     panel = prep(pd.read_parquet(PROCESSED / "panel_main.parquet"))
     y = panel["y"].to_numpy()
     n = len(y)
     expo = panel["exposure"].to_numpy()
-    print(f"panel: {n:,} cells, {y.sum():,} accidents, {(y == 0).mean():.1%} zeros")
+    groups = panel[CLUSTER]
+    groups_cym = panel["county"].astype(str) + panel["ym"]
+    out["n_clusters"] = int(groups.nunique())
+    print(f"panel: {n:,} cells, {y.sum():,} accidents, {(y == 0).mean():.1%} zeros, "
+          f"{out['n_clusters']} clusters")
 
     # ---- 1. Poisson (M0 = proposal's main effects; M1 = + structural terms)
     p0 = fit_poisson(F_M0, panel)
@@ -245,6 +308,8 @@ def main() -> None:
                     "LR_vs_poisson": lr_nb, "p": p_nb}
     out["nb_M0"] = {"alpha": a0}
     print(f"NB2: α(M0) = {a0:.3f}, α(M1) = {a1:.4f}; LR(Poisson→NB2, M1) = {lr_nb:.1f}, p = {p_nb:.2g}")
+    V = {"nb1": cluster_cov(nb1, groups), "p1": cluster_cov(p1, groups),
+         "nb0": cluster_cov(nb0, groups), "p0": cluster_cov(p0, groups)}
 
     # ---- 3. Zero inflation: ZINB on M1
     zinb = fit_zinb(nb1, panel)
@@ -291,15 +356,30 @@ def main() -> None:
     })
     freq.to_csv(OUT_TABLES / "count_frequency_fit.csv", index=False, encoding="utf-8-sig")
 
-    # ---- 4. Reported effects + raw coefficients
-    eff = pd.concat([effects_table(nb1, "NB2"), effects_table(p1, "Poisson"),
-                     effects_table(nb0, "NB2 (M0)"), effects_table(p0, "Poisson (M0)")])
+    # ---- 4. Reported effects (cluster-robust CIs) + standard-error comparison
+    eff = pd.concat([effects_table(nb1, "NB2", V["nb1"]),
+                     effects_table(p1, "Poisson", V["p1"]),
+                     effects_table(nb0, "NB2 (M0)", V["nb0"]),
+                     effects_table(p0, "Poisson (M0)", V["p0"]),
+                     effects_table(nb1, "NB2 模型標準誤")])
     eff.to_csv(OUT_TABLES / "irr_effects.csv", index=False, encoding="utf-8-sig")
-    pd.concat([coef_table(nb1, "NB2 (M1)"), coef_table(p1, "Poisson (M1)")]).to_csv(
-        OUT_TABLES / "irr_coefficients_M1.csv", index=False, encoding="utf-8-sig")
+    pd.concat([coef_table(nb1, "NB2 (M1)", V["nb1"]), coef_table(p1, "Poisson (M1)", V["p1"])]
+              ).to_csv(OUT_TABLES / "irr_coefficients_M1.csv", index=False, encoding="utf-8-sig")
+    se_cmp = effects_table(nb1, "x")[["group", "level", "IRR"]].assign(
+        se_model=effects_table(nb1, "x")["se_log"],
+        se_cluster_ym=effects_table(nb1, "x", V["nb1"])["se_log"],
+        se_cluster_county_ym=effects_table(nb1, "x", cluster_cov(nb1, groups_cym))["se_log"])
+    se_cmp["ratio_ym"] = se_cmp["se_cluster_ym"] / se_cmp["se_model"]
+    se_cmp["ratio_county_ym"] = se_cmp["se_cluster_county_ym"] / se_cmp["se_model"]
+    se_cmp.to_csv(OUT_TABLES / "se_comparison.csv", index=False, encoding="utf-8-sig")
+    out["se_inflation"] = {"median_ym": float(se_cmp["ratio_ym"].median()),
+                           "max_ym": float(se_cmp["ratio_ym"].max()),
+                           "median_county_ym": float(se_cmp["ratio_county_ym"].median())}
     print(eff[eff.model == "NB2"].round(3).to_string(index=False))
+    print(f"cluster/model SE ratio: median {out['se_inflation']['median_ym']:.2f}, "
+          f"max {out['se_inflation']['max_ym']:.2f}")
 
-    # ---- 5. Model-selection LR tests and interactions (H4)
+    # ---- 5. Model-selection LR tests; interactions with clustered Wald tests (H4)
     lr_rows = []
     lr, p = lr_test(p0.llf, p1.llf, len(p1.params) - len(p0.params))
     lr_rows.append({"test": "卜瓦松 M0 → M1（結構交互項）", "LR": lr,
@@ -308,9 +388,17 @@ def main() -> None:
     lr_rows.append({"test": "負二項 M0 → M1（結構交互項）", "LR": lr,
                     "df": len(nb1.params) - len(nb0.params), "p_value": p})
     lr_rows.append({"test": "M1 卜瓦松 → 負二項（α = 0）", "LR": lr_nb, "df": 1, "p_value": p_nb})
-    strata = []
+    wald_rows, strata = [], []
+    struct_terms = ["period:daytype", "county:road_class", "county:road_form",
+                    "road_form:road_class"]
+    for term in struct_terms:
+        a_, b_ = term.split(":")
+        w = wald_block(nb1, V["nb1"], lambda nm, a_=a_, b_=b_: nm.count(":") == 1
+                       and nm.split(":")[0].startswith(f"{a_}[") and nm.split(":")[1].startswith(f"{b_}["))
+        wald_rows.append({"test": f"結構項 {term}", **w})
     for label, (term, by, levels) in INTERACTIONS.items():
         nb_i = fit_nb(F_M1 + f" + {term}", panel)
+        Vi = cluster_cov(nb_i, groups)
         df = len(nb_i.params) - len(nb1.params)
         lr, p = lr_test(nb1.llf, nb_i.llf, df)
         lr_rows.append({"test": f"負二項 M1 + {label}", "LR": lr, "df": df, "p_value": p})
@@ -318,45 +406,105 @@ def main() -> None:
         lrp, pp = lr_test(p1.llf, pi.llf, len(pi.params) - len(p1.params))
         lr_rows.append({"test": f"卜瓦松 M1 + {label}", "LR": lrp,
                         "df": len(pi.params) - len(p1.params), "p_value": pp})
+        wald_rows.append({"test": f"負二項 M1 + {label}", **wald_block(nb_i, Vi, is_interaction(by))})
         for lev in levels:
             w = {T("weather", "雨"): 1}
             if lev != levels[0]:
                 w[I(T(by, lev), T("weather", "雨"))] = 1
-            strata.append({"by": label, "level": lev, **lincom(nb_i, w)})
-        coef_table(nb_i, f"NB2 M1 + {label}").to_csv(
+            strata.append({"by": label, "level": lev, **lincom(nb_i, w, Vi)})
+        coef_table(nb_i, f"NB2 M1 + {label}", Vi).to_csv(
             OUT_TABLES / f"irr_interaction_{by}.csv", index=False, encoding="utf-8-sig")
         if by == "light":
-            r = lincom(nb_i, {I(T("light", "夜間"), T("weather", "雨")): 1})
+            nb_light, V_light = nb_i, Vi
+            r = lincom(nb_i, {I(T("light", "夜間"), T("weather", "雨")): 1}, Vi)
+            r_m = lincom(nb_i, {I(T("light", "夜間"), T("weather", "雨")): 1})
             out["H4_night_x_rain"] = {"ratio_of_IRRs": r["IRR"], "CI": [r["CI_low"], r["CI_high"]],
-                                      "p": r["p_value"], "LR": lr, "df": df, "LR_p": p}
-        print(f"{label}: LR = {lr:.2f}, df = {df}, p = {p:.3g}")
+                                      "p": r["p_value"], "p_model_se": r_m["p_value"],
+                                      "LR": lr, "df": df, "LR_p": p,
+                                      "wald_cluster": wald_rows[-1]}
+        print(f"{label}: LR = {lr:.2f}, df = {df}, p = {p:.3g}; "
+              f"clustered Wald χ² = {wald_rows[-1]['chi2']:.2f}, p = {wald_rows[-1]['p_value']:.3g}")
     lrt = pd.DataFrame(lr_rows)
     lrt.to_csv(OUT_TABLES / "lr_tests.csv", index=False, encoding="utf-8-sig")
+    pd.DataFrame(wald_rows).to_csv(OUT_TABLES / "wald_tests_cluster.csv", index=False,
+                                   encoding="utf-8-sig")
     pd.DataFrame(strata).to_csv(OUT_TABLES / "rain_irr_by_stratum.csv", index=False,
                                 encoding="utf-8-sig")
     print(lrt.round(4).to_string(index=False))
+    print(pd.DataFrame(wald_rows).round(4).to_string(index=False))
 
     # ---- 6. Sensitivity analyses for the weather effect
-    sens = [weather_rows(nb1, "主模型 M1 負二項", WEATHER_ORDER),
-            weather_rows(p1, "M1 卜瓦松", WEATHER_ORDER),
-            weather_rows(fit_poisson(F_M1, panel, cov_type="HC0"), "M1 卜瓦松＋穩健標準誤",
-                         WEATHER_ORDER),
-            weather_rows(nb0, "M0 負二項（無結構項）", WEATHER_ORDER)]
+    sens = [weather_rows(nb1, "主模型 M1 負二項", WEATHER_ORDER, V["nb1"]),
+            weather_rows(p1, "M1 卜瓦松", WEATHER_ORDER, V["p1"]),
+            weather_rows(nb1, "M1 負二項（模型標準誤）", WEATHER_ORDER),
+            weather_rows(nb0, "M0 負二項（無結構項）", WEATHER_ORDER, V["nb0"])]
     nr = prep(pd.read_parquet(PROCESSED / "panel_main_noroad.parquet"))
-    sens.append(weather_rows(fit_nb(F_NOROAD, nr), "不含道路維度 負二項", WEATHER_ORDER))
+    m = fit_nb(F_NOROAD, nr)
+    sens.append(weather_rows(m, "不含道路維度 負二項", WEATHER_ORDER, cluster_cov(m, nr[CLUSTER])))
     rb_levels = [lab for _, _, lab in RAIN_BANDS]
     rb = prep(pd.read_parquet(PROCESSED / "panel_rainband.parquet"), weather_levels=rb_levels)
-    sens.append(weather_rows(fit_nb(F_NOROAD, rb), "降雨強度 負二項", rb_levels))
+    m = fit_nb(F_NOROAD, rb)
+    sens.append(weather_rows(m, "降雨強度 負二項", rb_levels, cluster_cov(m, rb[CLUSTER])))
     wt = prep(pd.read_parquet(PROCESSED / "panel_wet3.parquet"), weather_levels=WET_ORDER)
-    sens.append(weather_rows(fit_nb(F_NOROAD, wt), "雨後濕滑 負二項", WET_ORDER))
+    m = fit_nb(F_NOROAD, wt)
+    sens.append(weather_rows(m, "雨後濕滑 負二項", WET_ORDER, cluster_cov(m, wt[CLUSTER])))
     pw = prep(pd.read_parquet(PROCESSED / "panel_policeweather.parquet"))
-    sens.append(weather_rows(fit_nb(F_NOROAD, pw), "警方記錄天候（分子分母定義不一）",
-                             WEATHER_ORDER))
+    m = fit_nb(F_NOROAD, pw)
+    sens.append(weather_rows(m, "警方記錄天候（分子分母定義不一）", WEATHER_ORDER,
+                             cluster_cov(m, pw[CLUSTER])))
+
+    # whole-model sensitivity: extreme weather excluded, traffic-weighted exposure
+    sens_eff = [effects_table(nb1, "主模型", V["nb1"])]
+    light_rows = [{"model": "主模型", "light": k, **v}
+                  for k, v in rain_by_light(nb_light, V_light).items()]
+    out["sensitivity"] = {}
+    for label, fname in SENS_PANELS.items():
+        sp = prep(pd.read_parquet(PROCESSED / f"{fname}.parquet"))
+        m = fit_nb(F_M1, sp)
+        Vm = cluster_cov(m, sp[CLUSTER])
+        sens.append(weather_rows(m, label, WEATHER_ORDER, Vm))
+        sens_eff.append(effects_table(m, label, Vm))
+        mi = fit_nb(F_M1 + " + light:weather", sp)
+        Vmi = cluster_cov(mi, sp[CLUSTER])
+        light_rows += [{"model": label, "light": k, **v}
+                       for k, v in rain_by_light(mi, Vmi).items()]
+        h4 = lincom(mi, {I(T("light", "夜間"), T("weather", "雨")): 1}, Vmi)
+        out["sensitivity"][label] = {"n_accidents": int(sp["y"].sum()),
+                                     "alpha": float(m.params["alpha"]),
+                                     "H4_ratio": h4["IRR"], "H4_CI": [h4["CI_low"], h4["CI_high"]],
+                                     "H4_p": h4["p_value"]}
+        print(f"sensitivity {label}: {sp['y'].sum():,} accidents; night×rain {h4['IRR']:.3f} "
+              f"({h4['CI_low']:.3f}–{h4['CI_high']:.3f})")
     sens_df = pd.concat(sens, ignore_index=True)
     sens_df.to_csv(OUT_TABLES / "sensitivity_weather.csv", index=False, encoding="utf-8-sig")
+    pd.concat(sens_eff).to_csv(OUT_TABLES / "sensitivity_effects.csv", index=False,
+                               encoding="utf-8-sig")
+    pd.DataFrame(light_rows).to_csv(OUT_TABLES / "sensitivity_rain_by_light.csv", index=False,
+                                    encoding="utf-8-sig")
     print(sens_df.round(3).to_string(index=False))
 
-    # ---- 7. Save
+    # ---- 7. Break-even: how much would riding have to fall in rain?
+    # per-rider IRR = (rate IRR) / r, where r = riders in a rain hour / riders in a dry hour
+    tr = pd.read_csv(OUT_TABLES / "traffic_rain_effect.csv")
+    fw = dict(zip(tr["stratum"], tr["traffic_ratio"]))
+    rain_rows = [("全部", lincom(nb1, {T("weather", "雨"): 1}, V["nb1"]), fw["全部時段"])]
+    rbl = rain_by_light(nb_light, V_light)
+    rain_rows += [("日間", rbl["日間"], fw["日間（太陽高度 ≥ −0.833°）"]),
+                  ("夜間", rbl["夜間"], fw["夜間"])]
+    be = []
+    for lab, r, fw_r in rain_rows:
+        row = {"stratum": lab, "rate_IRR": r["IRR"], "CI_low": r["CI_low"], "CI_high": r["CI_high"],
+               "freeway_traffic_ratio": fw_r,
+               "r_breakeven_point": r["IRR"],      # per-rider IRR > 1 when r < this
+               "r_breakeven_significant": r["CI_low"]}
+        for rr in BREAKEVEN_R:
+            row[f"per_rider_IRR_r{rr:.2f}"] = r["IRR"] / rr
+        be.append(row)
+    be = pd.DataFrame(be)
+    be.to_csv(OUT_TABLES / "rain_exposure_breakeven.csv", index=False, encoding="utf-8-sig")
+    print(be.round(3).to_string(index=False))
+
+    # ---- 8. Save
     out["n_cells"], out["n_accidents"] = n, int(y.sum())
     out["formula_M0"], out["formula_M1"] = F_M0, F_M1
     (OUT_TABLES / "model_results.json").write_text(

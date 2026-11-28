@@ -3,8 +3,15 @@
 Accidents are binned to a 250 m × 250 m grid. Gi* (3×3 queen window incl. the
 cell itself) tests whether a neighbourhood has more accidents than the study
 area average; one-sided p-values get a Benjamini–Hochberg FDR correction.
-There are no traffic volumes, so "high risk" here means high accident
-*frequency*, not accidents per vehicle-km.
+Gi* finds places with many accidents, which are mostly places with a lot of
+road and traffic. A second ranking adjusts for road supply: each cell's
+expected count μ comes from its OSM road length by class × the county's
+accidents per km for that class (build_roads.py), and an Empirical Bayes
+(Poisson–gamma) estimate EB = w·μ + (1−w)·y with w = 1/(1 + α μ) shrinks noisy
+cells toward μ. Cells are ranked by the excess EB − μ: accidents beyond what
+a road of that length and class would normally have. Traffic volumes are not
+available, so busy roads still rank high; the excess ranking only removes
+the effect of how much road a cell contains.
 """
 from __future__ import annotations
 
@@ -110,6 +117,44 @@ def bh_fdr(p: np.ndarray, q: float = 0.05) -> np.ndarray:
 
 
 # ------------------------------------------------------------------ main
+MIN_ROAD_KM = 0.02           # cells with accidents but no mapped road: a 20 m stub
+
+
+def eb_excess(agg: pd.DataFrame) -> pd.DataFrame:
+    """Empirical Bayes excess accidents given road length and class."""
+    roads = pd.read_csv(PROCESSED / "grid_road_length.csv")
+    rates = pd.read_csv(OUT_TABLES / "road_rates_per_km.csv")
+    rates = rates[rates["network"].str.startswith("主要") & (rates["county"] != "合計")]
+    classes = [c for c in rates["osm_class"].unique() if c in roads.columns]
+    r = rates.pivot(index="county", columns="osm_class", values="per_km_year")
+    roads["mu_raw"] = sum(roads[c] * roads["county"].map(r[c]) for c in classes) * 3
+    roads["road_km"] = roads[classes].sum(axis=1)
+    cell = roads.groupby(["gy", "gx"]).agg(
+        mu_raw=("mu_raw", "sum"), road_km=("road_km", "sum"),
+        km_provincial=("省道/快速道路", "sum"), km_county=("縣鄉道", "sum")).reset_index()
+    cell = cell.merge(agg[["gy", "gx", "n"]], on=["gy", "gx"], how="outer")
+    cell["n"] = cell["n"].fillna(0)
+    cell["road_km"] = cell["road_km"].fillna(0)
+    cell[["km_provincial", "km_county"]] = cell[["km_provincial", "km_county"]].fillna(0)
+    stub = cell["road_km"] < MIN_ROAD_KM
+    base_rate = (cell["mu_raw"].sum() / cell["road_km"].sum())
+    cell.loc[stub, "mu_raw"] = cell.loc[stub, "mu_raw"].fillna(0) + \
+        (MIN_ROAD_KM - cell.loc[stub, "road_km"]) * base_rate
+    cell["mu"] = cell["mu_raw"] * cell["n"].sum() / cell["mu_raw"].sum()   # calibrate total
+    y, mu = cell["n"].to_numpy(), cell["mu"].to_numpy()
+    alpha = max(float((((y - mu) ** 2 - y).sum()) / (mu ** 2).sum()), 1e-6)
+    w = 1 / (1 + alpha * mu)
+    cell["eb"] = w * mu + (1 - w) * y
+    cell["excess"] = cell["eb"] - mu
+    cell["eb_ratio"] = cell["eb"] / mu
+    cell = cell.sort_values("excess", ascending=False).reset_index(drop=True)
+    cell["eb_rank"] = np.arange(1, len(cell) + 1)
+    cell.attrs["alpha"] = alpha
+    print(f"EB: {len(cell):,} cells, α = {alpha:.3f}, "
+          f"{int(stub.sum())} cells padded to a {MIN_ROAD_KM * 1000:.0f} m stub")
+    return cell
+
+
 def build_hotspots() -> tuple[pd.DataFrame, pd.DataFrame]:
     acc = pd.read_parquet(PROCESSED / "accidents_classified.parquet")
     acc = acc[~acc["coord_imputed"]].copy()
@@ -123,6 +168,9 @@ def build_hotspots() -> tuple[pd.DataFrame, pd.DataFrame]:
     sig = np.zeros(z.shape, dtype=bool)
     sig[active] = bh_fdr(stats.norm.sf(z[active]), q=0.05) & (z[active] > 0)
 
+    osm = pd.read_parquet(PROCESSED / "accidents_osm.parquet")
+    acc = acc.join(osm[["osm_class"]])
+    acc["is_provincial"] = acc["osm_class"].eq("省道/快速道路")
     acc["roads"] = acc["location"].map(road_names)
     acc["is_intersection"] = acc["road_form"].eq("交岔路口")
     acc["is_rain"] = acc["weather"].eq("雨")
@@ -131,6 +179,8 @@ def build_hotspots() -> tuple[pd.DataFrame, pd.DataFrame]:
         n=("severity", "size"), a1=("severity", lambda s: (s == "A1").sum()),
         deaths=("deaths", "sum"), pct_intersection=("is_intersection", "mean"),
         pct_rain=("is_rain", "mean"), pct_night=("is_night", "mean"),
+        pct_provincial=("is_provincial", "mean"),
+        main_class=("osm_class", lambda s: s.mode().iat[0] if s.notna().any() else "未配對"),
         town=("township", lambda s: s.mode().iat[0] if s.notna().any() else ""),
         county=("county", lambda s: s.mode().iat[0]),
         roads=("roads", lambda s: Counter(r for lst in s for r in lst)),
@@ -145,10 +195,22 @@ def build_hotspots() -> tuple[pd.DataFrame, pd.DataFrame]:
     agg = agg.drop(columns="roads").sort_values("n", ascending=False).reset_index(drop=True)
     agg["rank"] = np.arange(1, len(agg) + 1)
 
+    eb = eb_excess(agg)
+    agg = agg.merge(eb[["gy", "gx", "mu", "eb", "excess", "eb_ratio", "eb_rank", "road_km",
+                        "km_provincial"]], on=["gy", "gx"], how="left")
     top = agg.head(20)[["rank", "county", "town", "label", "n", "a1", "deaths",
-                        "pct_intersection", "pct_rain", "pct_night", "gi_z",
+                        "pct_intersection", "pct_rain", "pct_night", "main_class",
+                        "pct_provincial", "road_km", "mu", "excess", "eb_rank", "gi_z",
                         "hotspot_fdr05", "lat_c", "lon_c"]]
     top.to_csv(OUT_TABLES / "hotspots_top20.csv", index=False, encoding="utf-8-sig")
+    top_eb = (agg.sort_values("eb_rank").head(20)
+                 [["eb_rank", "county", "town", "label", "n", "mu", "eb", "excess", "eb_ratio",
+                   "road_km", "main_class", "pct_intersection", "a1", "rank", "gi_z",
+                   "hotspot_fdr05", "lat_c", "lon_c"]])
+    top_eb.to_csv(OUT_TABLES / "hotspots_eb_top20.csv", index=False, encoding="utf-8-sig")
+    (OUT_TABLES / "hotspots_eb_meta.json").write_text(json.dumps(
+        {"alpha": eb.attrs["alpha"], "n_cells": len(eb),
+         "overlap_top20": int(len(set(top["rank"]) & set(top_eb["rank"])))}, indent=2))
     agg.to_csv(PROCESSED / "grid_cells.csv", index=False, encoding="utf-8-sig")
     print(f"cells with ≥1 accident: {len(agg):,}; FDR hotspot cells: {agg['hotspot_fdr05'].sum():,}"
           f" holding {agg.loc[agg['hotspot_fdr05'], 'n'].sum() / agg['n'].sum():.1%} of accidents")
@@ -180,7 +242,7 @@ LEAFLET_TEMPLATE = """<!doctype html>
 </style></head><body>
 <div id="map"></div>
 <div class="panel"><h1>新竹縣市機車事故熱點（2023–2025）</h1>
-<p>250 m 網格；顏色 = 事故件數；紅框 = Getis-Ord Gi* 顯著熱點（FDR 5%）；數字 = 件數排名。點擊網格看細節。</p>
+<p>250 m 網格；顏色 = 事故件數；紅框 = Getis-Ord Gi* 顯著熱點（FDR 5%）。黑色數字 = 件數排名；橘色數字 = 依道路長度調整後的超額事故排名（右上角可切換）。點擊網格看細節。</p>
 <div class="key"><span><span class="sw" style="background:#cde2fb"></span>少</span>
 <span><span class="sw" style="background:#3987e5"></span></span>
 <span><span class="sw" style="background:#0d366b"></span>多</span>
@@ -196,29 +258,40 @@ L.geoJSON(TOWNS, {style:{color:'#52514e', weight:1, fill:false}}).addTo(map);
 const maxN = Math.max(...CELLS.map(c => c.n));
 function color(n){ const t = Math.log(n)/Math.log(maxN); return RAMP[Math.min(RAMP.length-1, Math.floor(t*RAMP.length))]; }
 const dLon = __DLON__, dLat = __DLAT__;
+const countLayer = L.layerGroup().addTo(map), ebLayer = L.layerGroup();
 for (const c of CELLS) {
   const r = L.rectangle([[c.lat_min, c.lon_min],[c.lat_min+dLat, c.lon_min+dLon]], {
     weight: c.hot ? 1.5 : 0, color: c.hot ? '#d03b3b' : color(c.n),
     fillColor: color(c.n), fillOpacity: 0.75});
   r.bindPopup(`<b>${c.label || '（無路名）'}</b><br>${c.county}${c.town}<br>`+
     `事故 ${c.n} 件（A1 ${c.a1}）<br>路口 ${(100*c.pi).toFixed(0)}%・雨天 ${(100*c.pr).toFixed(0)}%・夜間 ${(100*c.pn).toFixed(0)}%<br>`+
-    `Gi* z = ${c.z.toFixed(1)}${c.rank<=20 ? '<br>件數排名 #' + c.rank : ''}`);
+    `道路 ${c.km.toFixed(2)} km（${c.cls}）・預期 ${c.mu.toFixed(1)} 件・超額 ${c.ex >= 0 ? '+' : ''}${c.ex.toFixed(1)} 件<br>`+
+    `Gi* z = ${c.z.toFixed(1)}${c.rank<=20 ? '<br>件數排名 #' + c.rank : ''}${c.er<=20 ? '<br>超額排名 #' + c.er : ''}`);
   r.addTo(map);
+  const pos = [c.lat_min+dLat/2, c.lon_min+dLon/2];
   if (c.rank <= 20) {
-    L.marker([c.lat_min+dLat/2, c.lon_min+dLon/2], {icon: L.divIcon({className:'',
-      html:`<div style="font:600 11px system-ui;color:#fff;background:#0b0b0b;border-radius:9px;padding:1px 5px;transform:translate(-50%,-50%);white-space:nowrap">${c.rank}</div>`})}).addTo(map);
+    L.marker(pos, {icon: L.divIcon({className:'',
+      html:`<div style="font:600 11px system-ui;color:#fff;background:#0b0b0b;border-radius:9px;padding:1px 5px;transform:translate(-50%,-50%);white-space:nowrap">${c.rank}</div>`})}).addTo(countLayer);
+  }
+  if (c.er <= 20) {
+    L.marker(pos, {icon: L.divIcon({className:'',
+      html:`<div style="font:600 11px system-ui;color:#fff;background:#c4501f;border-radius:9px;padding:1px 5px;transform:translate(-50%,-50%);white-space:nowrap">${c.er}</div>`})}).addTo(ebLayer);
   }
 }
+L.control.layers(null, {'件數排名前 20': countLayer, '超額事故排名前 20（依道路長度調整）': ebLayer},
+  {collapsed: false}).addTo(map);
 </script></body></html>
 """
 
 
 def write_leaflet(agg: pd.DataFrame, towns: dict) -> None:
-    keep = agg[agg["n"] >= 3]
+    keep = agg[(agg["n"] >= 3) | (agg["eb_rank"] <= 20)]
     cells = [{"lat_min": round(r.lat_min, 6), "lon_min": round(r.lon_min, 6), "n": int(r.n),
               "a1": int(r.a1), "pi": round(r.pct_intersection, 3), "pr": round(r.pct_rain, 3),
               "pn": round(r.pct_night, 3), "z": round(float(r.gi_z), 2), "hot": bool(r.hotspot_fdr05),
-              "label": r.label, "county": r.county, "town": r.town, "rank": int(r["rank"])}
+              "label": r.label, "county": r.county, "town": r.town, "rank": int(r["rank"]),
+              "km": round(float(r.road_km), 3), "cls": r.main_class, "mu": round(float(r.mu), 2),
+              "ex": round(float(r.excess), 2), "er": int(r.eb_rank)}
              for _, r in keep.iterrows()]
     html = (LEAFLET_TEMPLATE
             .replace("__CELLS__", json.dumps(cells, ensure_ascii=False))

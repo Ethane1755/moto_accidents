@@ -111,7 +111,8 @@ def fig_forest():
                  fontsize=13, fontweight="bold", y=0.985)
     fig.subplots_adjust(top=0.92, bottom=0.07)
     fig.text(0.01, 0.005, "控制：縣市、日別、年度、月份，及時段×日別、縣市×道路、道路型態×類別。"
-             "道路 IRR 為兩縣市平均（對數尺度）。", fontsize=8, color=MUTED)
+             "道路 IRR 為兩縣市平均（對數尺度）。信賴區間為年月叢集穩健標準誤（36 群）。",
+             fontsize=8, color=MUTED)
     save(fig, "fig1_forest_irr.png")
 
 
@@ -181,7 +182,7 @@ def fig_rain_strata():
     s = pd.read_csv(OUT_TABLES / "rain_irr_by_stratum.csv")
     eff = pd.read_csv(OUT_TABLES / "irr_effects.csv")
     rain_main = eff[(eff.model == "NB2") & (eff.level == "雨")].iloc[0]
-    lr = pd.read_csv(OUT_TABLES / "lr_tests.csv").set_index("test")
+    wald = pd.read_csv(OUT_TABLES / "wald_tests_cluster.csv").set_index("test")
     fig, axes = plt.subplots(1, 2, figsize=(11, 3.8), width_ratios=[6, 3.4],
                              gridspec_kw={"wspace": 0.55})
     for ax, by, order in ((axes[0], "時段 × 天候", PERIOD_ORDER),
@@ -202,14 +203,14 @@ def fig_rain_strata():
         ax.minorticks_off()
         ax.spines["left"].set_visible(False)
         ax.tick_params(axis="y", length=0)
-        row = lr.loc[f"負二項 M1 + {by}"]
-        ax.set_title(f"{by}　LR = {row.LR:.1f}, df = {int(row.df)}, p = {row.p_value:.3g}",
+        row = wald.loc[f"負二項 M1 + {by}"]
+        ax.set_title(f"{by}　Wald χ² = {row.chi2:.1f}, df = {int(row.df)}, p = {row.p_value:.2g}",
                      fontsize=11)
         ax.set_xlabel("雨天 IRR（相對無雨）")
     fig.suptitle("圖 3　不同時段與光線下的雨天效果（NB2 交互作用模型）", x=0.01, ha="left",
                  fontsize=13, fontweight="bold", y=1.04)
     fig.text(0.01, -0.06, f"淡藍直線 = 主模型雨天 IRR {rain_main.IRR:.2f}；灰線 = 1。"
-             "交互作用檢定為概似比檢定（NB2）。", fontsize=8, color=MUTED)
+             "交互作用檢定為叢集穩健 Wald 檢定（年月 36 群）；信賴區間同。", fontsize=8, color=MUTED)
     save(fig, "fig3_rain_by_stratum.png")
 
 
@@ -327,6 +328,285 @@ def fig_map():
     save(fig, "fig6_hotspot_map.png")
 
 
+# ------------------------------------------------------------------ helpers
+AQUA, YELLOW = "#1baf7a", "#eda100"
+CAT4 = [BLUE, ORANGE, AQUA, YELLOW]
+
+
+def _dot_ci(ax, y, r, color, off=0.0, label=None):
+    ax.plot([r["CI_low"], r["CI_high"]], [y + off] * 2, color=color, lw=2, solid_capstyle="round")
+    ax.plot(r["IRR"] if "IRR" in r else r["OR"], y + off, "o", ms=6, color=color, mec=SURFACE,
+            mew=1.5, label=label)
+
+
+def _log_x(ax, ticks):
+    ax.set_xscale("log")
+    ax.set_xticks(ticks, [f"{t:g}" for t in ticks])
+    ax.minorticks_off()
+    ax.xaxis.grid(True)
+    ax.axvline(1, color=AXIS, lw=1, zorder=0)
+
+
+# ------------------------------------------------------------------ 7. sensitivity
+def fig_sensitivity():
+    eff = pd.read_csv(OUT_TABLES / "sensitivity_effects.csv")
+    light = pd.read_csv(OUT_TABLES / "sensitivity_rain_by_light.csv")
+    models = ["主模型", "排除颱風警報期間", "排除颱風與豪雨日", "交通量加權暴露"]
+    rows = [("時段（工作日；參考 日間離峰）", "晨峰(07-08)", "H1 晨峰（工作日）"),
+            ("時段（工作日；參考 日間離峰）", "晚峰(17-19)", "H1 晚峰（工作日）"),
+            ("天候（參考 無雨）", "雨", "H2 雨天（平均）"),
+            ("道路型態（市區道路；參考 直路）", "交岔路口", "H3 交岔路口"),
+            ("光線（參考 日間）", "夜間", "夜間（無雨）")]
+    fig, ax = plt.subplots(figsize=(9, 5.2))
+    labels = []
+    y0 = 0
+    for g, lev, lab in rows + [(None, "日間", "H4 雨天・日間"), (None, "夜間", "H4 雨天・夜間")]:
+        y = -y0
+        labels.append((y, lab))
+        for k, (m, c) in enumerate(zip(models, CAT4)):
+            if g is None:
+                r = light[(light.model == m) & (light.light == lev)].iloc[0]
+            else:
+                r = eff[(eff.model == m) & (eff.group == g) & (eff.level == lev)].iloc[0]
+            _dot_ci(ax, y, r, c, off=0.27 - 0.18 * k, label=m if y0 == 0 else None)
+        y0 += 1
+    ax.set_yticks([y for y, _ in labels], [l for _, l in labels])
+    ax.tick_params(axis="y", length=0)
+    ax.spines["left"].set_visible(False)
+    _log_x(ax, [0.7, 0.85, 1, 1.25, 1.5, 2, 2.5, 3])
+    ax.set_xlabel("IRR（對數尺度；95% 叢集穩健信賴區間）")
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=4, fontsize=8.5, handlelength=1)
+    ax.set_title("圖 7　敏感度分析：排除颱風/豪雨、改用交通量加權暴露後的主要效果", pad=28)
+    fig.text(0.01, -0.02, "交通量加權暴露以國道 1、3 號新竹路段小型車流量為一般交通需求指標（不含機車）。"
+             "晨峰/晚峰在交通量加權後下降，代表部分尖峰效果來自車多。", fontsize=8, color=MUTED)
+    save(fig, "fig7_sensitivity.png")
+
+
+# ------------------------------------------------------------------ 8. exposure
+def fig_exposure():
+    tr = pd.read_csv(OUT_TABLES / "traffic_rain_effect.csv")
+    be = pd.read_csv(OUT_TABLES / "rain_exposure_breakeven.csv")
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 4.4), width_ratios=[1, 1.15],
+                                 gridspec_kw={"wspace": 0.55})
+    d = tr[~tr["stratum"].str.startswith("颱風")].reset_index(drop=True)
+    y = np.arange(len(d))[::-1]
+    for yy, r in zip(y, d.itertuples()):
+        a1.plot([r.CI_low, r.CI_high], [yy] * 2, color=BLUE, lw=2, solid_capstyle="round")
+        a1.plot(r.traffic_ratio, yy, "o", color=BLUE, ms=6, mec=SURFACE, mew=1.5)
+        a1.text(r.CI_high + 0.005, yy, f"{r.traffic_ratio:.2f}", va="center", fontsize=8.5, color=INK2)
+    a1.set_yticks(y, d["stratum"].str.replace("時段 ", ""))
+    a1.tick_params(axis="y", length=0)
+    a1.spines["left"].set_visible(False)
+    a1.axvline(1, color=AXIS, lw=1, zorder=0)
+    a1.xaxis.grid(True)
+    a1.set_xlabel("雨天小時車流 / 同時刻無雨車流")
+    a1.set_title("(a) 下雨時國道新竹路段車流減少多少", fontsize=11)
+
+    r = np.linspace(0.5, 1.0, 101)
+    for (lab, color) in (("全部", INK2), ("日間", ORANGE), ("夜間", BLUE)):
+        row = be[be.stratum == lab].iloc[0]
+        a2.fill_between(r, row.CI_low / r, row.CI_high / r, color=color, alpha=0.12, lw=0)
+        a2.plot(r, row.rate_IRR / r, color=color, lw=2, label=f"{lab}（每小時 IRR {row.rate_IRR:.2f}）")
+        a2.plot(row.freeway_traffic_ratio, row.rate_IRR / row.freeway_traffic_ratio, "o", color=color,
+                ms=7, mec=SURFACE, mew=1.5)
+    a2.axhline(1, color=AXIS, lw=1)
+    a2.set_xlim(1.0, 0.5)
+    a2.yaxis.grid(True)
+    a2.set_xlabel("假設：雨天騎乘量 / 無雨騎乘量（r）")
+    a2.set_ylabel("每位騎士的雨天風險比 = IRR ÷ r")
+    a2.legend(loc="upper left", fontsize=8.5)
+    a2.set_title("(b) 若雨天騎車的人變少，每位騎士的雨天風險會更高", fontsize=11)
+    fig.suptitle("圖 8　暴露量問題：雨天的事故率比低估了每位騎士的風險", x=0.01, ha="left",
+                 fontsize=13, fontweight="bold", y=1.03)
+    fig.text(0.01, -0.06, "圓點 = 以國道汽車流的雨天降幅代入；若機車在雨天減少得比汽車多（合理但本研究無法驗證），真實值會更往右上。"
+             "陰影 = 95% 信賴區間。", fontsize=8, color=MUTED)
+    save(fig, "fig8_exposure_breakeven.png")
+
+
+# ------------------------------------------------------------------ 9. out-of-sample
+def fig_oos():
+    m = pd.read_csv(OUT_TABLES / "oos_monthly.csv")
+    met = pd.read_csv(OUT_TABLES / "oos_metrics.csv")
+    fig = plt.figure(figsize=(13, 4.4))
+    gs = fig.add_gridspec(1, 3, width_ratios=[1, 1, 1.05], wspace=0.35)
+    for k, county in enumerate(["新竹市", "新竹縣"]):
+        ax = fig.add_subplot(gs[0, k])
+        nb = m[(m.model == "M1 負二項") & (m.county == county)].sort_values("month")
+        ax.fill_between(nb.month, nb.PI_low, nb.PI_high, color=BLUE, alpha=0.15, lw=0,
+                        label="M1 負二項 95% 預測區間")
+        ax.plot(nb.month, nb.pred, color=BLUE, lw=2, label="M1 負二項 預測")
+        ax.plot(nb.month, nb.obs, "o", color=INK, ms=5, mec=SURFACE, mew=1.2, label="2025 實際")
+        ax.set_xticks(range(1, 13))
+        ax.yaxis.grid(True)
+        ax.set_ylim(min(nb.PI_low.min(), nb.obs.min()) * 0.85,
+                    max(nb.PI_high.max(), nb.obs.max()) * 1.05)
+        ax.set_xlabel("2025 年月份")
+        ax.set_title(f"({'ab'[k]}) {county} 每月事故", fontsize=11)
+        if k == 0:
+            ax.set_ylabel("件數")
+            ax.legend(loc="lower left", fontsize=8)
+    ax = fig.add_subplot(gs[0, 2])
+    base = met.loc[met.model == "歷史率（基準）", "mean_log_pred_density"].iloc[0]
+    d = met.assign(gain=1000 * (met.mean_log_pred_density - base))
+    y = np.arange(len(d))[::-1]
+    ax.barh(y, d.gain, height=0.5,
+            color=[BLUE if mm == "M1 負二項" else "#c3c2b7" for mm in d.model])
+    for yy, r in zip(y, d.itertuples()):
+        ax.text(max(r.gain, 0) + 4, yy, f"{r.gain:+.0f}　MAE {r.MAE:.3f}",
+                va="center", ha="left", fontsize=8.5, color=INK2)
+    ax.axvline(0, color=AXIS, lw=1)
+    ax.set_yticks(y, d.model)
+    ax.tick_params(axis="y", length=0)
+    ax.spines["left"].set_visible(False)
+    lo, hi = d.gain.min(), d.gain.max()
+    ax.set_xlim(min(lo, 0) * 1.1, hi + (hi - min(lo, 0)) * 0.75)
+    ax.xaxis.grid(True)
+    ax.set_xlabel("對數預測密度增益（× 10⁻³ / 格；> 0 優於基準）")
+    ax.set_title("(c) 預測表現（相對歷史率基準）", fontsize=11)
+    fig.suptitle("圖 9　樣本外驗證：以 2023–2024 年配適、預測 2025 年", x=0.01, ha="left",
+                 fontsize=13, fontweight="bold", y=1.03)
+    save(fig, "fig9_out_of_sample.png")
+
+
+# ------------------------------------------------------------------ 10. road exposure
+def fig_road_exposure():
+    rt = pd.read_csv(OUT_TABLES / "road_rates_per_km.csv")
+    eq = pd.read_csv(OUT_TABLES / "intersection_equivalence.csv")
+    rt = rt[rt.network.str.startswith("主要")]
+    eq = eq[eq.network.str.startswith("主要")]
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 4.2), width_ratios=[1.3, 1],
+                                 gridspec_kw={"wspace": 0.35})
+    classes = ["一般道路", "縣鄉道", "省道/快速道路"]
+    counties = [("新竹市", ORANGE), ("新竹縣", BLUE)]
+    x = np.arange(len(classes))
+    for k, (c, color) in enumerate(counties):
+        d = rt[rt.county == c].set_index("osm_class").reindex(classes)
+        xx = x + (k - 0.5) * 0.36
+        a1.bar(xx, d.per_km_year, width=0.34, color=color, label=c)
+        a1.vlines(xx, d.CI_low, d.CI_high, color=INK2, lw=1.2)
+        for xi, r in zip(xx, d.itertuples()):
+            a1.text(xi, r.CI_high * 1.03, f"{r.per_km_year:.2f}\n({r.km:,.0f} km)", ha="center",
+                    va="bottom", fontsize=8, color=INK2)
+    a1.set_xticks(x, classes)
+    a1.tick_params(axis="x", length=0)
+    a1.yaxis.grid(True)
+    a1.set_ylim(0, rt[rt.county != "合計"].CI_high.max() * 1.3)
+    a1.set_ylabel("每公里每年事故數")
+    a1.legend(loc="upper left", fontsize=9)
+    a1.set_title("(a) 依道路長度調整後的事故率（OSM 道路分類）", fontsize=11)
+
+    d = eq.set_index("county").reindex(["新竹市", "新竹縣", "合計"])
+    y = np.arange(len(d))[::-1]
+    a2.barh(y, d.equivalent_segment_m, height=0.5, color=[ORANGE, BLUE, "#898781"])
+    for yy, r in zip(y, d.itertuples()):
+        a2.text(r.equivalent_segment_m * 1.02, yy,
+                f"{r.equivalent_segment_m:,.0f} m　（{r.per_intersection_year:.3f} 件/路口/年）",
+                va="center", fontsize=8.5, color=INK2)
+    a2.set_yticks(y, d.index)
+    a2.tick_params(axis="y", length=0)
+    a2.spines["left"].set_visible(False)
+    a2.set_xlim(0, d.equivalent_segment_m.max() * 1.9)
+    a2.xaxis.grid(True)
+    a2.set_xlabel("一個路口一年的事故數 ＝ 多少公尺路段的事故數")
+    a2.set_title("(b) 交岔路口的風險換算成路段長度", fontsize=11)
+    fig.suptitle("圖 10　以道路長度與路口數當暴露量（OpenStreetMap 路網）", x=0.01, ha="left",
+                 fontsize=13, fontweight="bold", y=1.03)
+    fig.text(0.01, -0.05, "事故依座標配對到 50 m 內最近的 OSM 道路，分子分母使用同一套道路分類。"
+             "不含國道、快速公路與 service 類道路；誤差線 = 95% 卜瓦松信賴區間。仍未考慮各道路的車流量。",
+             fontsize=8, color=MUTED)
+    save(fig, "fig10_road_exposure.png")
+
+
+# ------------------------------------------------------------------ 11. severity
+def fig_severity():
+    o = pd.read_csv(OUT_TABLES / "severity_or.csv")
+    res = json.loads((OUT_TABLES / "severity_results.json").read_text())
+    fig, ax = plt.subplots(figsize=(8.6, 5.4))
+    y = np.arange(len(o))[::-1]
+    for yy, r in zip(y, o.itertuples()):
+        sig = r.p_value < 0.05
+        color = CRITICAL if sig and r.OR > 1 else (BLUE if sig else "#898781")
+        ax.plot([r.CI_low, r.CI_high], [yy] * 2, color=color, lw=2, solid_capstyle="round")
+        ax.plot(r.OR, yy, "o", color=color, ms=6, mec=SURFACE, mew=1.5)
+        ax.text(1.02, yy, f"{r.OR:.2f}  ({r.CI_low:.2f}–{r.CI_high:.2f})",
+                transform=ax.get_yaxis_transform(), va="center", fontsize=8.5, color=INK2)
+    ax.set_yticks(y, [f"{r.factor}：{r.level}（vs {r.reference}）" for r in o.itertuples()])
+    ax.tick_params(axis="y", length=0)
+    ax.spines["left"].set_visible(False)
+    _log_x(ax, [0.2, 0.5, 1, 2, 5, 10, 30])
+    ax.set_xlabel("勝算比 OR（死亡 A1 vs 受傷 A2；對數尺度）")
+    ax.set_title("圖 11　事故嚴重度：哪些條件下的機車事故較可能致死", pad=10)
+    fig.text(0.01, -0.03, f"Logistic 迴歸，{res['n']:,} 件事故中 {res['n_fatal']} 件死亡；"
+             f"AUC = {res['auc']:.2f}。紅 = 顯著提高、藍 = 顯著降低、灰 = 不顯著（α = 0.05）。",
+             fontsize=8, color=MUTED)
+    save(fig, "fig11_severity.png")
+
+
+# ------------------------------------------------------------------ 12. EB hotspots
+def fig_eb_map():
+    cells = pd.read_csv(PROCESSED / "grid_cells.csv")
+    towns = json.loads((PROCESSED / "hsinchu_towns.geojson").read_text())
+    from hotspots import CELL_M, M_PER_DEG_LAT, M_PER_DEG_LON
+    dlon, dlat = CELL_M / M_PER_DEG_LON, CELL_M / M_PER_DEG_LAT
+    fig, axes = plt.subplots(1, 2, figsize=(14, 6.4), width_ratios=[1.25, 1],
+                             gridspec_kw={"wspace": 0.04})
+    lim = float(np.nanpercentile(np.abs(np.log2(cells["eb_ratio"].clip(0.05, 20))), 99))
+    norm = matplotlib.colors.Normalize(-lim, lim)
+    core = (120.950, 120.990, 24.785, 24.822)
+    views = [(axes[0], (120.90, 121.12, 24.71, 24.88), "(a) 新竹市–竹北–竹東 都會區"),
+             (axes[1], core, "(b) 新竹市舊城區")]
+    top_eb = cells[cells["eb_rank"] <= 20]
+    for ax, (x0, x1, y0, y1), title in views:
+        for feat in towns["features"]:
+            for poly in feat["geometry"]["coordinates"]:
+                ax.add_patch(Polygon(np.array(poly[0]), closed=True, fc="#f0efec", ec="#898781",
+                                     lw=0.6, zorder=0))
+        sub = cells[(cells["n"] >= 2) & cells["lon_c"].between(x0 - 0.01, x1 + 0.01)
+                    & cells["lat_c"].between(y0 - 0.01, y1 + 0.01)]
+        for r in sub.itertuples():
+            ax.add_patch(Rectangle((r.lon_min, r.lat_min), dlon, dlat, lw=0, zorder=1,
+                                   fc=DIV_CMAP(norm(np.log2(np.clip(r.eb_ratio, 0.05, 20))))))
+        ax.set_xlim(x0, x1)
+        ax.set_ylim(y0, y1)
+        ax.set_aspect(1 / np.cos(np.radians(24.8)))
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+        ax.set_title(title, fontsize=11)
+    axes[0].add_patch(Rectangle((core[0], core[2]), core[1] - core[0], core[3] - core[2],
+                                fill=False, ec=INK, lw=1, zorder=3))
+    placed = {0: [], 1: []}
+    for r in top_eb.sort_values("eb_rank").itertuples():
+        in_core = core[0] <= r.lon_c <= core[1] and core[2] <= r.lat_c <= core[3]
+        x0, x1, y0, y1 = views[0][1]
+        if not in_core and not (x0 <= r.lon_c <= x1 and y0 <= r.lat_c <= y1):
+            continue
+        k = 1 if in_core else 0
+        ax = axes[k]
+        lon, lat = r.lon_c, r.lat_c
+        gap = 0.0016 if k == 1 else 0.0045           # label size in degrees
+        while any(abs(lon - a) < gap and abs(lat - b) < gap for a, b in placed[k]):
+            lat -= gap                                # nudge down until clear
+        placed[k].append((lon, lat))
+        if lat != r.lat_c:
+            ax.plot([r.lon_c, lon], [r.lat_c, lat], color="#c4501f", lw=0.8, zorder=4)
+        ax.annotate(str(int(r.eb_rank)), (lon, lat), ha="center", va="center", fontsize=8,
+                    fontweight="bold", color="#ffffff", zorder=4,
+                    bbox=dict(boxstyle="circle,pad=0.25", fc="#c4501f", ec="none"))
+    sm = plt.cm.ScalarMappable(norm=norm, cmap=DIV_CMAP)
+    cb = fig.colorbar(sm, ax=axes, fraction=0.015, pad=0.01)
+    ticks = [t for t in (0.25, 0.5, 1, 2, 4, 8) if abs(np.log2(t)) <= lim]
+    cb.set_ticks(np.log2(ticks), labels=[f"{t:g}" for t in ticks])
+    cb.set_label("EB 估計 ÷ 依道路長度預期的件數", color=INK2)
+    cb.outline.set_visible(False)
+    fig.suptitle("圖 12　依道路長度調整後的超額事故（Empirical Bayes；橘圈數字 = 超額件數排名）",
+                 x=0.01, ha="left", fontsize=13, fontweight="bold", y=0.95)
+    fig.text(0.01, 0.06, "紅 = 比同類道路預期的多、藍 = 較少。只顯示 ≥ 2 件的網格；不在兩圖範圍內的排名見 hotspots_eb_top20.csv。",
+             fontsize=8, color=MUTED)
+    save(fig, "fig12_eb_hotspots.png")
+
+
 if __name__ == "__main__":
     fig_forest()
     fig_heatmap()
@@ -334,3 +614,9 @@ if __name__ == "__main__":
     fig_model_fit()
     fig_monthly()
     fig_map()
+    fig_sensitivity()
+    fig_exposure()
+    fig_oos()
+    fig_road_exposure()
+    fig_severity()
+    fig_eb_map()

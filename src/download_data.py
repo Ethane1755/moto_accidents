@@ -3,6 +3,9 @@
 1. 傷亡道路交通事故資料 (A1+A2, 112–114) from 政府資料開放平臺 (NPA ZIPs)
 2. Hourly observations for the Hsinchu stations from CWA CODiS
 3. 行政機關辦公日曆表 (official work/holiday calendar) from 政府資料開放平臺
+4. 鄉鎮市區界線 (township boundaries)
+5. 颱風警報期間 from the CWA typhoon database
+6. Freeway traffic counts (download_traffic.py) and OSM roads (download_roads.py)
 
 Everything is cached under data/raw/, so re-running only fetches what is missing.
 """
@@ -167,9 +170,37 @@ def download_boundaries() -> None:
                 z.extract(n, out / "towns")
 
 
+# ------------------------------------------------------------------ typhoons
+TYPHOON_URL = "https://rdc28.cwa.gov.tw/TDB/public/warning_typhoon_list/get_warning_typhoon"
+
+
+def download_typhoons() -> None:
+    """Typhoon warning periods (sea-warning start to all-clear, local time)."""
+    dest = RAW / "typhoons.json"
+    if dest.exists():
+        return
+    rows = []
+    for year in (2023, 2024, 2025):
+        r = SESSION.post(TYPHOON_URL, data={"year": year}, timeout=60, headers={
+            "X-Requested-With": "XMLHttpRequest",
+            "Referer": "https://rdc28.cwa.gov.tw/TDB/public/warning_typhoon_list/"})
+        r.raise_for_status()
+        rows += json.loads(r.content.decode("utf-8-sig"))
+    keep = ["id", "cht_name", "eng_name", "sea_start_datetime", "sea_end_datetime",
+            "max_intensity", "warning_count"]
+    dest.write_text(json.dumps([{k: t.get(k) for k in keep} for t in rows],
+                               ensure_ascii=False, indent=1))
+    print(f"[typhoons] {len(rows)} warnings")
+
+
 if __name__ == "__main__":
+    import download_roads
+    import download_traffic
     download_accidents()
     download_calendar()
     download_boundaries()
     download_station_list()
     download_weather()
+    download_typhoons()
+    download_traffic.main()
+    download_roads.main()

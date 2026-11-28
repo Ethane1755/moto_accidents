@@ -17,11 +17,19 @@ nearest station, so numerator and denominator use the same rule. Within an
 hour the light-state fractions come from solar elevation sampled every 5
 minutes, and E[c, h, l, w] = light_frac[h, l] · E[c, h, w].
 
+Extreme weather
+---------------
+Typhoon-warning hours (CWA sea-warning start → all-clear) and days whose
+county-average rainfall reaches the CWA heavy-rain level (≥ 80 mm/day) are
+flagged, and the main panel is rebuilt without them as a sensitivity check.
+
 Road form / road class have no exposure measure (no road length or traffic
 counts), so every road cell shares the time exposure – their IRRs are ratios
 of accident frequency, not per-kilometre risk.
 """
 from __future__ import annotations
+
+import json
 
 import numpy as np
 import pandas as pd
@@ -74,6 +82,18 @@ def wet_state(precip: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(st, index=precip.index, columns=precip.columns)
 
 
+EXTREME_DAY_MM = 80.0      # 中央氣象署「大雨」: 24 h rainfall ≥ 80 mm
+
+
+def typhoon_hours() -> pd.DatetimeIndex:
+    hours = []
+    for t in json.loads((RAW / "typhoons.json").read_text()):
+        start = pd.Timestamp(t["sea_start_datetime"]).floor("h")
+        end = pd.Timestamp(t["sea_end_datetime"]).ceil("h")
+        hours.append(pd.date_range(start, end, freq="h", inclusive="left"))
+    return pd.DatetimeIndex(np.concatenate(hours)).unique()
+
+
 def load_calendar() -> pd.Series:
     frames = []
     for roc in ("112", "113", "114"):
@@ -117,6 +137,7 @@ def hourly_frame(precip: pd.DataFrame, weights: pd.DataFrame,
         w = weights.loc[county].reindex(precip.columns).fillna(0.0)
         f = light.copy()
         f["county"] = county
+        f["P_mm"] = precip.loc[hours].fillna(0.0).to_numpy() @ w.to_numpy()
         f["W_雨"] = rain.to_numpy() @ w.to_numpy()
         f["W_無雨"] = 1.0 - f["W_雨"]
         for lab, m in bands.items():
@@ -132,6 +153,11 @@ def hourly_frame(precip: pd.DataFrame, weights: pd.DataFrame,
     hf["year"] = hf["hour_start"].dt.year
     hf["month"] = hf["hour_start"].dt.month
     hf["daytype"] = hf["hour_start"].dt.normalize().map(calendar)
+    # extreme-weather flags
+    hf["typhoon"] = hf["hour_start"].isin(typhoon_hours())
+    day = hf["hour_start"].dt.normalize()
+    daily = hf.groupby(["county", day])["P_mm"].transform("sum")
+    hf["extreme_day"] = daily >= EXTREME_DAY_MM
     return hf
 
 
@@ -212,10 +238,19 @@ def main() -> None:
 
     acc = classify_accidents(acc, precip, calendar)
     assert acc["daytype"].notna().all() and acc["precip_mm"].notna().all()
-    acc.to_parquet(PROCESSED / "accidents_classified.parquet")
 
     hf = hourly_frame(precip, weights, calendar)
     hf.to_parquet(PROCESSED / "exposure_hourly.parquet")
+    flags = hf[["county", "hour_start", "typhoon", "extreme_day"]]
+    acc = acc.drop(columns=["typhoon", "extreme_day"], errors="ignore").merge(
+        flags, on=["county", "hour_start"], how="left")
+    acc.to_parquet(PROCESSED / "accidents_classified.parquet")
+    keep_t = ~hf["typhoon"]
+    keep_x = ~(hf["typhoon"] | hf["extreme_day"])
+    print(f"typhoon hours: {hf.loc[hf.county == COUNTY_ORDER[0], 'typhoon'].sum()}, "
+          f"accidents in them: {acc['typhoon'].sum()}; extreme-rain county-days: "
+          f"{hf.groupby(['county', hf.hour_start.dt.date])['extreme_day'].first().sum()}, "
+          f"accidents in them: {acc['extreme_day'].sum()}")
 
     main_w = {"無雨": "W_無雨", "雨": "W_雨"}
     band_w = {lab: f"B_{lab}" for _, _, lab in RAIN_BANDS}
@@ -224,6 +259,10 @@ def main() -> None:
         "panel_rainband": make_panel(acc, hf, "rain_band", band_w, road=False),
         "panel_policeweather": make_panel(acc, hf, "police_rain", main_w, road=False),
         "panel_main_noroad": make_panel(acc, hf, "weather", main_w, road=False),
+        "panel_main_notyphoon": make_panel(acc[~acc["typhoon"]], hf[keep_t], "weather",
+                                           main_w, road=True),
+        "panel_main_noextreme": make_panel(acc[~(acc["typhoon"] | acc["extreme_day"])],
+                                           hf[keep_x], "weather", main_w, road=True),
         "panel_wet3": make_panel(acc, hf, "wet3", {lab: f"R_{lab}" for lab in WET_ORDER},
                                  road=False),
     }
