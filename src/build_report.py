@@ -81,6 +81,9 @@ def load() -> dict:
     d["lt"] = rd("lighting_rain.csv").set_index("lighting")
     d["lt_sev"] = rd("lighting_severity.csv").set_index("lighting")
     d["lt_meta"] = json.loads((T / "lighting_meta.json").read_text())
+    d["ty_irr"] = rd("typhoon_irr.csv").set_index("level")
+    d["ty_ev"] = rd("typhoon_events.csv")
+    d["ty"] = json.loads((T / "typhoon_results.json").read_text())
     d["oos"] = rd("oos_metrics.csv").set_index("model")
     d["oos_m"] = rd("oos_monthly.csv")
     d["oos_km"] = rd("oos_per_km.csv")
@@ -560,6 +563,10 @@ def sensitivity_section(d) -> str:
         sens_rows.append([m, f"{am.IRR:.2f}", f"{rn.IRR:.2f}", f"{it.IRR:.2f}",
                           f"{nd.IRR:.2f}", f"{nn.IRR:.2f}"])
     q, qf, be = d["qie"], d["qie_f"], d["be"]
+    ty, ti = d["ty"], d["ty_irr"]
+    ty_rows = [[lab, ci(ti.loc[k])] for k, lab in (("平時・雨", "平時下雨"), ("颱風・無雨", "颱風警報期間、沒下雨"),
+                                                 ("颱風・雨", "颱風警報期間、下雨"))]
+    ty_low = d["ty_ev"].sort_values("ratio").head(2)
     q_rows = []
     for k, lab in (("日間", "白天"), ("天黑", "天黑（晨昏＋夜間）"), ("全部", "全部")):
         r = q.loc[k]
@@ -608,6 +615,16 @@ def sensitivity_section(d) -> str:
 
 - **排除颱風警報期間**（{n0(d['res']['n_accidents'] - sens['排除颱風警報期間']['n_accidents'])} 件事故）後，雨天效果略升。颱風期間雨很大，但很多人不出門，會把平均的雨天效果往下拉。再排除豪雨日，結果幾乎相同。
 - 在所有設定下，H1–H4 的結論都不變。
+
+**颱風特例。** 把颱風警報期間單獨拿出來看（模型不含道路維度，對照組為平時無雨）：
+
+{table(["情況", "事故率比（95% 叢集穩健 CI）"], ty_rows)}
+
+- {ty['n_typhoons']} 次颱風警報期間共 {n0(ty['obs_total'])} 件事故；依平時同縣市、同月份、同日別、同時刻的每小時事故數推算應有 {n0(ty['exp_total'])} 件，**少了 {pct(1 - ty['obs_total'] / ty['exp_total'], 0)}**。各次颱風中，{"、".join(f"{r.name}（{r.ratio:.2f}）" for r in ty_low.itertuples())} 減少最多。
+- 颱風期間路上機車的占比和平時相同（準誘發暴露，{pct(ty['qie_share_normal'])} → {pct(ty['qie_share_typhoon'])}，勝算比 {ty['qie_OR']:.2f}，{ty['qie_OR_CI'][0]:.2f}–{ty['qie_OR_CI'][1]:.2f}）：事故變少是因為大家都少出門，不是改搭其他交通工具。
+- 這說明為什麼排除颱風後雨天效果會上升：颱風期間雨大但出門的人少。
+
+![各次颱風](outputs/slides/typhoons.svg)
 
 ### 4.3 雨天騎乘量：準誘發暴露
 

@@ -1,0 +1,18 @@
+{
+ "n_typhoons": 15,
+ "typhoon_hours": 1017,
+ "accidents": 2045,
+ "obs_total": 2045,
+ "exp_total": 2427.6797265650544,
+ "qie_n_typhoon": 710,
+ "qie_share_normal": 0.6502529009223446,
+ "qie_share_typhoon": 0.652112676056338,
+ "qie_OR": 0.9902908351221767,
+ "qie_OR_CI": [
+  0.8198426322517302,
+  1.196175826369889
+ ],
+ "qie_share_ratio": 0.9965826727525187,
+ "fatal_per_1000_typhoon": 1.9559902200488997,
+ "fatal_per_1000_normal": 2.665103139491498
+}

@@ -33,6 +33,7 @@ python3 -m venv .venv
 | roads | `src/build_roads.py` | OSM 道路長度與路口數、事故配對最近道路、每公里事故率、網格道路長度 |
 | describe | `src/describe.py` | 描述統計、時刻 × 降雨強度事故率、警方與測站天候一致性 |
 | models | `src/fit_models.py` | 卜瓦松 → 負二項 → 零膨脹；叢集穩健標準誤；交互作用；敏感度分析；雨天騎乘量換算 |
+| typhoon | `src/typhoon.py` | 颱風警報期間的特例分析：事故率比、各次颱風實際 vs 預期、機車占比 |
 | police_wet | `src/police_wet.py` | 以警方天候／路面狀態加權估計路面濕的效果 |
 | validate | `src/validate.py` | 樣本外驗證（2023–2024 配適、預測 2025） |
 | severity | `src/severity.py` | 事故嚴重度 Logistic 迴歸（A1 vs A2） |
@@ -59,6 +60,7 @@ python3 -m venv .venv
   - `qie_moto_share.csv`、`qie_moto_fault.csv`、`rain_exposure_breakeven.csv`：雨天機車占比、肇事比例與每位騎士風險換算
   - `police_wet_effects.csv`、`police_wet_probability.csv`：警方記錄加權的路面濕效果
   - `lighting_rain.csv`、`lighting_severity.csv`：夜間路燈分析
+  - `typhoon_irr.csv`、`typhoon_events.csv`、`typhoon_results.json`：颱風特例
   - `oos_metrics.csv`、`oos_monthly.csv`、`oos_calibration.csv`、`oos_per_km.csv`：樣本外驗證（含每公里預測）
   - `road_rates_per_km.csv`、`intersection_equivalence.csv`、`road_class_police_vs_osm.csv`：道路暴露量
   - `severity_or.csv`、`severity_crude.csv`：事故嚴重度

@@ -1,5 +1,5 @@
 """Run the whole pipeline:
-download → clean → weather → panel → qie → roads → describe → models →
+download → clean → weather → panel → qie → roads → describe → models → typhoon →
 police_wet → validate → severity → lighting → hotspots → figures → slides → report.
 
     python run_all.py              # everything (downloads are cached)
@@ -21,6 +21,7 @@ STEPS = [
     ("roads", "build_roads.py"),
     ("describe", "describe.py"),
     ("models", "fit_models.py"),
+    ("typhoon", "typhoon.py"),
     ("police_wet", "police_wet.py"),
     ("validate", "validate.py"),
     ("severity", "severity.py"),

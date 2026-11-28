@@ -117,7 +117,7 @@ def township_map():
     per_year = acc.groupby("township").size() / 3
     bins = [0, 100, 500, 1000, 2000, 4000, 1e9]
     labels = ["< 100", "100–500", "500–1,000", "1,000–2,000", "2,000–4,000", "≥ 4,000"]
-    ramp = SEQ[:6]
+    ramp = ["#6E9FDD", "#A8C7EE", "#DCE8F7", "#F8D3BF", "#EE8A5C", "#C4501F"]   # low → high
     idx = np.digitize(per_year, bins[1:-1])
     colors = {t: ramp[i] for t, i in zip(per_year.index, idx)}
     fig = fig_px(960, 620)
@@ -127,14 +127,15 @@ def township_map():
         pass
     map_axes(ax, 120.80, 121.42, 24.48, 24.97)
     offsets = {"北區": (-0.05, 0.012), "香山區": (-0.05, -0.012)}
-    nudge = {"峨眉鄉": (-0.012, 0.0), "北埔鄉": (0.014, -0.006)}
+    nudge = {"峨眉鄉": (-0.004, 0.0), "北埔鄉": (0.014, -0.006)}
     for f in towns():
         t = f["properties"]["town"]
         ring = np.array(max((p[0] for p in f["geometry"]["coordinates"]), key=len))
         x, y = ring[:, 0].mean(), ring[:, 1].mean()
         dx, dy = offsets.get(t, (0, 0))
         x, y = x + nudge.get(t, (0, 0))[0], y + nudge.get(t, (0, 0))[1]
-        dark = per_year.get(t, 0) >= 2000
+        v = per_year.get(t, 0)
+        dark = v >= 4000
         col = "#FCFCFB" if dark and t not in offsets else INK
         if t == "東區":
             y -= 0.004
@@ -331,28 +332,103 @@ def police_defs():
 
 
 # ------------------------------------------------------------------ per-km rates
+CLASS_COLORS = {"一般道路": "#9AA3AF", "縣鄉道": BLUE, "省道/快速道路": ORANGE}
+
+
 def per_km():
     rt = pd.read_csv(OUT_TABLES / "road_rates_per_km.csv")
     rt = rt[rt.network.str.startswith("主要")]
-    classes = ["一般道路", "縣鄉道", "省道"]
     keys = ["一般道路", "縣鄉道", "省道/快速道路"]
+    names = ["一般道路", "縣鄉道", "省道"]
     fig = fig_px(1664, 540)
-    ax = fig.add_axes([0.06, 0.13, 0.93, 0.8])
-    x = np.arange(len(keys))
-    for k, (c, color) in enumerate((("新竹市", ORANGE), ("新竹縣", BLUE))):
-        d = rt[rt.county == c].set_index("osm_class").reindex(keys)
-        xx = x + (k - 0.5) * 0.36
-        ax.bar(xx, d.per_km_year, width=0.33, color=color, zorder=2)
-        for xi, v in zip(xx, d.per_km_year):
-            ax.text(xi, v + 0.5, f"{v:.1f}", ha="center", va="bottom", fontsize=20, color=INK)
-        ax.bar([], [], color=color, label=c)
-    ax.set_xticks(x, classes)
-    ax.tick_params(axis="x", length=0, labelsize=20, pad=8)
-    ax.legend(loc="upper right", fontsize=20, ncol=2)
+    for k, county in enumerate(["新竹市", "新竹縣"]):
+        ax = fig.add_axes([0.02 + 0.5 * k, 0.1, 0.44, 0.76])
+        d = rt[rt.county == county].set_index("osm_class").reindex(keys)
+        base = d.loc["一般道路", "per_km_year"]
+        top = rt[rt.county != "合計"]["per_km_year"].max() * 1.25
+        for i, (key, nm) in enumerate(zip(keys, names)):
+            v = d.loc[key, "per_km_year"]
+            ax.bar(i, v, width=0.62, color=CLASS_COLORS[key], zorder=2)
+            ax.text(i, v + top * 0.02, f"{v:.1f}", ha="center", va="bottom", fontsize=22, color=INK)
+            if key != "一般道路":
+                ax.text(i, v + top * 0.12, f"{v / base:.1f}×", ha="center", va="bottom", fontsize=19,
+                        color=ORANGE_T if v > base else BLUE_T)
+        ax.set_xticks(range(3), names)
+        ax.tick_params(axis="x", length=0, labelsize=20)
+        ax.set_yticks([])
+        ax.spines["left"].set_visible(False)
+        ax.set_ylim(0, top)
+        ax.set_title(county, fontsize=22, color=INK, loc="left", pad=12)
+    save(fig, "per_km.svg")
+
+
+# ------------------------------------------------------------------ model fit
+def model_fit():
+    f = pd.read_csv(OUT_TABLES / "count_frequency_fit.csv").iloc[:9]
+    fig = fig_px(1664, 520)
+    ax = fig.add_axes([0.07, 0.15, 0.92, 0.72])
+    series = [("M0_Poisson", "#9AA3AF", "卜瓦松（只有主效果）"), ("M0_NB2", AQUA, "負二項（只有主效果）"),
+              ("M1_NB2", BLUE, "負二項＋結構交互項（主模型）")]
+    x = f["count"].to_numpy()
+    w = 0.26
+    for k, (col, c, lab) in enumerate(series):
+        err = f[col] - f["observed"]
+        ax.bar(x + (k - 1) * w, err, width=w * 0.92, color=c, label=lab, zorder=2)
+    ax.axhline(0, color=INK, lw=1.2, zorder=3)
+    ax.set_xticks(x, [str(v) for v in x])
+    ax.tick_params(axis="x", length=0)
+    ax.yaxis.grid(True, zorder=0)
+    ax.spines["left"].set_visible(False)
+    ax.set_xlabel("一格裡的事故件數")
+    ax.set_ylabel("預測格數 − 實際格數")
+    ax.legend(loc="lower right", bbox_to_anchor=(1, 0.98), ncol=3, fontsize=18)
+    save(fig, "model_fit.svg")
+
+
+def model_aic():
+    c = pd.read_csv(OUT_TABLES / "model_comparison.csv")
+    c["d"] = c["AIC"] - c["AIC"].min()
+    names = {"M0 卜瓦松": "卜瓦松（只有主效果）", "M0 負二項": "負二項（只有主效果）",
+             "M1 卜瓦松": "卜瓦松＋結構交互項", "M1 負二項（主模型）": "負二項＋結構交互項（主模型）",
+             "M1 零膨脹負二項": "零膨脹負二項＋結構交互項"}
+    fig = fig_px(1664, 480)
+    ax = fig.add_axes([0.3, 0.08, 0.68, 0.88])
+    y = np.arange(len(c))[::-1]
+    for yy, r in zip(y, c.itertuples()):
+        main = "主模型" in r.model
+        ax.barh(yy, max(r.d, 60), height=0.6, color=BLUE if main else "#C9CED6", zorder=2)
+        ax.text(max(r.d, 60) + 300, yy, "最佳" if main else f"+{r.d:,.0f}", va="center", fontsize=20,
+                color=BLUE_T if main else BODY)
+        ax.text(-0.01, yy, names[r.model], transform=ax.get_yaxis_transform(), ha="right",
+                va="center", fontsize=20, color=INK)
+    ax.set_yticks([])
+    ax.set_xticks([])
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    ax.set_xlim(0, c["d"].max() * 1.15)
+    save(fig, "model_aic.svg")
+
+
+# ------------------------------------------------------------------ typhoons
+def typhoons():
+    ev = pd.read_csv(OUT_TABLES / "typhoon_events.csv", parse_dates=["start"])
+    fig = fig_px(1000, 620)
+    ax = fig.add_axes([0.2, 0.13, 0.76, 0.85])
+    y = np.arange(len(ev))[::-1]
+    for yy, r in zip(y, ev.itertuples()):
+        c = ORANGE if r.ratio_high < 1 else "#9AA3AF"
+        ax.plot([r.ratio_low, r.ratio_high], [yy, yy], color=c, lw=3, solid_capstyle="round")
+        ax.plot(r.ratio, yy, "o", color=c, ms=11, mec="#FCFCFB", mew=1.5)
+        ax.text(-0.01, yy, f"{r.start.year} {r.name}", transform=ax.get_yaxis_transform(),
+                ha="right", va="center", fontsize=17.5, color=INK)
+    ax.axvline(1, color=MUTED, lw=1.2)
+    ax.set_xlim(0.4, 1.45)
     ax.set_yticks([])
     ax.spines["left"].set_visible(False)
-    ax.set_ylim(0, 29)
-    save(fig, "per_km.svg")
+    ax.xaxis.grid(True)
+    ax.set_xticks([0.5, 0.75, 1, 1.25])
+    ax.set_xlabel("實際事故 ÷ 平時同時段預期")
+    save(fig, "typhoons.svg")
 
 
 # ------------------------------------------------------------------ severity
@@ -588,6 +664,9 @@ if __name__ == "__main__":
     qie_breakeven()
     police_defs()
     per_km()
+    model_fit()
+    model_aic()
+    typhoons()
     severity()
     hotspot_map()
     print(xidalu()[["name", "n"]])
