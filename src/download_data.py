@@ -5,7 +5,7 @@
 3. 行政機關辦公日曆表 (official work/holiday calendar) from 政府資料開放平臺
 4. 鄉鎮市區界線 (township boundaries)
 5. 颱風警報期間 from the CWA typhoon database
-6. Freeway traffic counts (download_traffic.py) and OSM roads (download_roads.py)
+6. OSM roads (download_roads.py)
 
 Everything is cached under data/raw/, so re-running only fetches what is missing.
 """
@@ -195,12 +195,10 @@ def download_typhoons() -> None:
 
 if __name__ == "__main__":
     import download_roads
-    import download_traffic
     download_accidents()
     download_calendar()
     download_boundaries()
     download_station_list()
     download_weather()
     download_typhoons()
-    download_traffic.main()
     download_roads.main()

@@ -4,7 +4,7 @@ Dep. Variable:                      y   No. Observations:                54680
 Model:               NegativeBinomial   Df Residuals:                    54625
 Method:                           MLE   Df Model:                           54
 Date:                Sat, 28 Nov 2026   Pseudo R-squ.:                     nan
-Time:                        21:47:44   Log-Likelihood:                -22206.
+Time:                        22:48:31   Log-Likelihood:                -22206.
 converged:                       True   LL-Null:                           nan
 Covariance Type:            nonrobust   LLR p-value:                       nan
 ===========================================================================================================

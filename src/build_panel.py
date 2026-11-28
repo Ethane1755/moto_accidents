@@ -83,6 +83,19 @@ def wet_state(precip: pd.DataFrame) -> pd.DataFrame:
 
 
 EXTREME_DAY_MM = 80.0      # 中央氣象署「大雨」: 24 h rainfall ≥ 80 mm
+# station rain state, used with the police labels to estimate wet-road exposure
+STATE_ORDER = ["6 小時內無雨", "雨停 3–6 小時", "雨停 2 小時內", "有雨"]
+STATE_LAG_H = 6
+
+
+def station_state(precip: pd.DataFrame) -> pd.DataFrame:
+    """0 = no rain in the last 6 h, 1 = rain 3–6 h ago, 2 = rain in the last 2 h
+    (not now), 3 = rain now (≥ threshold)."""
+    prev2 = precip.shift(1).rolling(WET_LAG_H, min_periods=1).max()
+    prev6 = precip.shift(1).rolling(STATE_LAG_H, min_periods=1).max()
+    code = np.select([precip >= RAIN_THRESHOLD_MM, prev2 >= RAIN_THRESHOLD_MM,
+                      prev6 >= RAIN_THRESHOLD_MM], [3, 2, 1], 0)
+    return pd.DataFrame(code, index=precip.index, columns=precip.columns)
 
 
 def typhoon_hours() -> pd.DatetimeIndex:
@@ -132,6 +145,7 @@ def hourly_frame(precip: pd.DataFrame, weights: pd.DataFrame,
              for lo, hi, lab in RAIN_BANDS}
     wet = wet_state(precip).loc[hours]
     wets = {lab: (wet == lab).astype(float) for lab in WET_ORDER}
+    state = station_state(precip).loc[hours]
     frames = []
     for county in COUNTY_ORDER:
         w = weights.loc[county].reindex(precip.columns).fillna(0.0)
@@ -144,6 +158,8 @@ def hourly_frame(precip: pd.DataFrame, weights: pd.DataFrame,
             f[f"B_{lab}"] = m.to_numpy() @ w.to_numpy()
         for lab, m in wets.items():
             f[f"R_{lab}"] = m.to_numpy() @ w.to_numpy()
+        for k in range(len(STATE_ORDER)):
+            f[f"S_{k}"] = (state == k).to_numpy().astype(float) @ w.to_numpy()
         frames.append(f)
     hf = pd.concat(frames)
     hf.index.name = "hour_start"
@@ -179,6 +195,9 @@ def classify_accidents(acc: pd.DataFrame, precip: pd.DataFrame,
     acc["weather"] = np.where(acc["precip_mm"] >= RAIN_THRESHOLD_MM, "雨", "無雨")
     acc["rain_band"] = rain_band(acc["precip_mm"].to_numpy())
     acc["wet3"] = wet_state(precip).stack().reindex(key).to_numpy()
+    acc["st_state"] = np.array(STATE_ORDER, dtype=object)[
+        station_state(precip).stack().reindex(key).to_numpy().astype(int)]
+    acc["surface_wet"] = acc["road_surface"].notna() & acc["road_surface"].ne("乾燥")
     acc["police_rain"] = np.where(acc["police_weather"].isin(["雨", "暴雨"]), "雨", "無雨")
     acc["road_form"] = [road_form(a, b) for a, b in
                         zip(acc["road_form_major"], acc["road_form_minor"])]
@@ -219,6 +238,20 @@ def make_panel(acc: pd.DataFrame, hf: pd.DataFrame, weather_col: str,
         print(f"  warning: {lost:.0f} accidents fell in zero-exposure cells")
     panel["y"] = panel["y"].fillna(0).astype(int)
     panel["ym"] = panel["year"].astype(str) + "-" + panel["month"].astype(str).str.zfill(2)
+    return panel
+
+
+def make_state_panel(acc: pd.DataFrame, hf: pd.DataFrame) -> pd.DataFrame:
+    """Panel by station rain state (no road dims) with the number of accidents
+    the police recorded as rain (k_police) and as a wet road surface (k_surface)."""
+    wcols = {lab: f"S_{k}" for k, lab in enumerate(STATE_ORDER)}
+    panel = make_panel(acc, hf, "st_state", wcols, road=False)
+    keys = DIMS + ["weather"]
+    a = acc.drop(columns=["weather"]).rename(columns={"st_state": "weather"})
+    for col, mask in (("k_police", a["police_rain"].eq("雨")), ("k_surface", a["surface_wet"])):
+        k = a[mask].groupby(keys).size().rename(col).reset_index()
+        panel = panel.merge(k, on=keys, how="left")
+        panel[col] = panel[col].fillna(0).astype(int)
     return panel
 
 
@@ -263,6 +296,7 @@ def main() -> None:
                                            main_w, road=True),
         "panel_main_noextreme": make_panel(acc[~(acc["typhoon"] | acc["extreme_day"])],
                                            hf[keep_x], "weather", main_w, road=True),
+        "panel_state": make_state_panel(acc, hf),
         "panel_wet3": make_panel(acc, hf, "wet3", {lab: f"R_{lab}" for lab in WET_ORDER},
                                  road=False),
     }

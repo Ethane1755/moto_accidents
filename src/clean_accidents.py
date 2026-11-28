@@ -28,14 +28,17 @@ KEEP = [
     "道路型態大類別名稱", "道路型態子類別名稱", "事故位置大類別名稱",
     "事故類型及型態大類別名稱", "死亡受傷人數", "當事者順位",
     "當事者區分-類別-大類別名稱-車種", "當事者區分-類別-子類別名稱-車種",
-    "經度", "緯度",
+    "經度", "緯度", "路面狀況-路面狀態名稱", "肇因研判子類別名稱-個別",
 ]
+NO_FAULT = "尚未發現肇事因素"
 
 
 def read_party_rows() -> pd.DataFrame:
     cache = INTERIM / "hsinchu_parties.parquet"
     if cache.exists():
-        return pd.read_parquet(cache)
+        cached = pd.read_parquet(cache)
+        if set(KEEP) <= set(cached.columns):
+            return cached
     frames = []
     for roc in ROC_YEARS:
         z = zipfile.ZipFile(RAW / "accidents" / f"{roc}.zip", metadata_encoding="cp950")
@@ -60,13 +63,42 @@ def _parse_casualties(s: str) -> tuple[int, int]:
     return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
 
-def build_accidents(parties: pd.DataFrame) -> pd.DataFrame:
+def number_parties(parties: pd.DataFrame) -> pd.DataFrame:
     n0 = len(parties)
     parties = parties.drop_duplicates(subset=[c for c in parties.columns if c != "src_row"])
     print(f"duplicate party rows removed: {n0 - len(parties)}")
-
-    parties = parties.sort_values(["src_file", "src_row"])
+    parties = parties.sort_values(["src_file", "src_row"]).copy()
     parties["acc_id"] = (parties["當事者順位"] == "1").cumsum()
+    return parties
+
+
+def build_two_vehicle(parties: pd.DataFrame) -> pd.DataFrame:
+    """Two-vehicle crashes (any vehicle types) in which exactly one party has a
+    recorded cause and the other has none (尚未發現肇事因素). Used for the
+    quasi-induced exposure analysis: the no-fault party is treated as a
+    random draw from the vehicles on the road at that time and place."""
+    vtype = parties["當事者區分-類別-大類別名稱-車種"]
+    n_all = parties.groupby("acc_id").size()
+    veh = parties[vtype.notna() & ~vtype.isin(["人"])]
+    n_veh = veh.groupby("acc_id").size()
+    keep = n_all[(n_all == 2) & (n_veh.reindex(n_all.index) == 2)].index
+    two = veh[veh["acc_id"].isin(keep)].copy()
+    two["no_fault"] = two["肇因研判子類別名稱-個別"].eq(NO_FAULT)
+    one = two.groupby("acc_id")["no_fault"].transform("sum") == 1
+    two = two[one]
+    two["datetime"] = pd.to_datetime(two["發生日期"] + two["發生時間"], format="%Y%m%d%H%M%S")
+    two["lat"] = pd.to_numeric(two["緯度"], errors="coerce")
+    two["lon"] = pd.to_numeric(two["經度"], errors="coerce")
+    two["county"] = two["發生地點"].str[:3]
+    two["is_moto"] = two["當事者區分-類別-大類別名稱-車種"].eq("機車")
+    two["vehicle"] = two["當事者區分-類別-大類別名稱-車種"]
+    two = two[two["lat"].between(BBOX["lat_min"], BBOX["lat_max"])
+              & two["lon"].between(BBOX["lon_min"], BBOX["lon_max"])]
+    return two[["acc_id", "datetime", "county", "lat", "lon", "vehicle", "is_moto",
+                "no_fault"]].reset_index(drop=True)
+
+
+def build_accidents(parties: pd.DataFrame) -> pd.DataFrame:
 
     vtype = parties["當事者區分-類別-大類別名稱-車種"]
     parties["is_moto"] = vtype.eq("機車")
@@ -103,19 +135,24 @@ def build_accidents(parties: pd.DataFrame) -> pd.DataFrame:
         "道路類別-第1當事者-名稱": "road_class_raw", "速限-第1當事者": "speed_limit",
         "道路型態大類別名稱": "road_form_major", "道路型態子類別名稱": "road_form_minor",
         "事故位置大類別名稱": "position_major", "事故類型及型態大類別名稱": "crash_type",
+        "路面狀況-路面狀態名稱": "road_surface",
     })
     cols = ["datetime", "severity", "deaths", "injuries", "county", "township",
             "location", "lat", "lon", "coord_imputed", "police_unit", "police_weather",
             "police_light", "road_class_raw", "speed_limit", "road_form_major",
-            "road_form_minor", "position_major", "crash_type", "n_parties", "n_moto"]
+            "road_form_minor", "position_major", "crash_type", "road_surface",
+            "n_parties", "n_moto"]
     acc = acc[cols].sort_values("datetime").reset_index(drop=True)
     acc.index.name = "acc_id"
     return acc
 
 
 if __name__ == "__main__":
-    parties = read_party_rows()
+    parties = number_parties(read_party_rows())
     acc = build_accidents(parties)
+    two = build_two_vehicle(parties)
+    two.to_parquet(PROCESSED / "two_vehicle_parties.parquet")
+    print(f"two-vehicle crashes with one no-fault party: {two['acc_id'].nunique():,}")
     acc.to_parquet(PROCESSED / "accidents_moto.parquet")
     acc.to_csv(PROCESSED / "accidents_moto.csv", encoding="utf-8-sig")
     print(f"motorcycle-involved accidents: {len(acc):,}")

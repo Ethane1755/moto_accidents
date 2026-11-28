@@ -351,7 +351,7 @@ def _log_x(ax, ticks):
 def fig_sensitivity():
     eff = pd.read_csv(OUT_TABLES / "sensitivity_effects.csv")
     light = pd.read_csv(OUT_TABLES / "sensitivity_rain_by_light.csv")
-    models = ["主模型", "排除颱風警報期間", "排除颱風與豪雨日", "交通量加權暴露"]
+    models = ["主模型", "排除颱風警報期間", "排除颱風與豪雨日"]
     rows = [("時段（工作日；參考 日間離峰）", "晨峰(07-08)", "H1 晨峰（工作日）"),
             ("時段（工作日；參考 日間離峰）", "晚峰(17-19)", "H1 晚峰（工作日）"),
             ("天候（參考 無雨）", "雨", "H2 雨天（平均）"),
@@ -368,58 +368,66 @@ def fig_sensitivity():
                 r = light[(light.model == m) & (light.light == lev)].iloc[0]
             else:
                 r = eff[(eff.model == m) & (eff.group == g) & (eff.level == lev)].iloc[0]
-            _dot_ci(ax, y, r, c, off=0.27 - 0.18 * k, label=m if y0 == 0 else None)
+            _dot_ci(ax, y, r, c, off=0.2 - 0.2 * k, label=m if y0 == 0 else None)
         y0 += 1
     ax.set_yticks([y for y, _ in labels], [l for _, l in labels])
     ax.tick_params(axis="y", length=0)
     ax.spines["left"].set_visible(False)
     _log_x(ax, [0.7, 0.85, 1, 1.25, 1.5, 2, 2.5, 3])
     ax.set_xlabel("IRR（對數尺度；95% 叢集穩健信賴區間）")
-    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=4, fontsize=8.5, handlelength=1)
-    ax.set_title("圖 7　敏感度分析：排除颱風/豪雨、改用交通量加權暴露後的主要效果", pad=28)
-    fig.text(0.01, -0.02, "交通量加權暴露以國道 1、3 號新竹路段小型車流量為一般交通需求指標（不含機車）。"
-             "晨峰/晚峰在交通量加權後下降，代表部分尖峰效果來自車多。", fontsize=8, color=MUTED)
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=3, fontsize=8.5, handlelength=1)
+    ax.set_title("圖 7　敏感度分析：排除颱風警報期間與豪雨日後的主要效果", pad=28)
+    fig.text(0.01, -0.02, "颱風警報期間 15 次（1,017 小時）；豪雨日 = 縣市日雨量 ≥ 80 mm。",
+             fontsize=8, color=MUTED)
     save(fig, "fig7_sensitivity.png")
 
 
 # ------------------------------------------------------------------ 8. exposure
 def fig_exposure():
-    tr = pd.read_csv(OUT_TABLES / "traffic_rain_effect.csv")
+    q = pd.read_csv(OUT_TABLES / "qie_moto_share.csv").set_index("light")
     be = pd.read_csv(OUT_TABLES / "rain_exposure_breakeven.csv")
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 4.4), width_ratios=[1, 1.15],
-                                 gridspec_kw={"wspace": 0.55})
-    d = tr[~tr["stratum"].str.startswith("颱風")].reset_index(drop=True)
-    y = np.arange(len(d))[::-1]
-    for yy, r in zip(y, d.itertuples()):
-        a1.plot([r.CI_low, r.CI_high], [yy] * 2, color=BLUE, lw=2, solid_capstyle="round")
-        a1.plot(r.traffic_ratio, yy, "o", color=BLUE, ms=6, mec=SURFACE, mew=1.5)
-        a1.text(r.CI_high + 0.005, yy, f"{r.traffic_ratio:.2f}", va="center", fontsize=8.5, color=INK2)
-    a1.set_yticks(y, d["stratum"].str.replace("時段 ", ""))
+                                 gridspec_kw={"wspace": 0.4})
+    labs = [("日間", "白天", ORANGE), ("天黑", "天黑（晨昏＋夜間）", BLUE)]
+    y = np.arange(len(labs))[::-1]
+    for yy, (k, lab, color) in zip(y, labs):
+        r = q.loc[k]
+        a1.plot([r.share_ratio_low, r.share_ratio_high], [yy] * 2, color=color, lw=2,
+                solid_capstyle="round")
+        a1.plot(r.share_ratio, yy, "o", color=color, ms=7, mec=SURFACE, mew=1.5)
+        a1.text(r.share_ratio_high + 0.01, yy,
+                f"{r.share_ratio:.2f}（{100 * r.moto_share_no_rain:.0f}% → {100 * r.moto_share_rain_raw:.0f}%）",
+                va="center", fontsize=8.5, color=INK2)
+    a1.set_yticks(y, [lab for _, lab, _ in labs])
     a1.tick_params(axis="y", length=0)
     a1.spines["left"].set_visible(False)
     a1.axvline(1, color=AXIS, lw=1, zorder=0)
+    a1.set_xlim(0.8, 1.3)
+    a1.set_ylim(-0.6, len(labs) - 0.4)
     a1.xaxis.grid(True)
-    a1.set_xlabel("雨天小時車流 / 同時刻無雨車流")
-    a1.set_title("(a) 下雨時國道新竹路段車流減少多少", fontsize=11)
+    a1.set_xlabel("雨天 ÷ 無雨：路上車輛中機車的占比")
+    a1.set_title("(a) 下雨時，路上機車占比怎麼變", fontsize=11)
 
-    r = np.linspace(0.5, 1.0, 101)
-    for (lab, color) in (("全部", INK2), ("日間", ORANGE), ("夜間", BLUE)):
+    r = np.linspace(0.5, 1.06, 113)
+    for (lab, color) in (("日間", ORANGE), ("夜間", BLUE)):
         row = be[be.stratum == lab].iloc[0]
         a2.fill_between(r, row.CI_low / r, row.CI_high / r, color=color, alpha=0.12, lw=0)
-        a2.plot(r, row.rate_IRR / r, color=color, lw=2, label=f"{lab}（每小時 IRR {row.rate_IRR:.2f}）")
-        a2.plot(row.freeway_traffic_ratio, row.rate_IRR / row.freeway_traffic_ratio, "o", color=color,
+        a2.plot(r, row.rate_IRR / r, color=color, lw=2,
+                label=f"{'白天' if lab == '日間' else '夜間'}（每小時 IRR {row.rate_IRR:.2f}）")
+        a2.plot(row.qie_share_ratio, row.rate_IRR / row.qie_share_ratio, "o", color=color,
                 ms=7, mec=SURFACE, mew=1.5)
     a2.axhline(1, color=AXIS, lw=1)
-    a2.set_xlim(1.0, 0.5)
+    a2.set_xlim(1.06, 0.5)
     a2.yaxis.grid(True)
-    a2.set_xlabel("假設：雨天騎乘量 / 無雨騎乘量（r）")
+    a2.set_xlabel("假設：雨天機車量 / 無雨機車量（r）")
     a2.set_ylabel("每位騎士的雨天風險比 = IRR ÷ r")
     a2.legend(loc="upper left", fontsize=8.5)
-    a2.set_title("(b) 若雨天騎車的人變少，每位騎士的雨天風險會更高", fontsize=11)
-    fig.suptitle("圖 8　暴露量問題：雨天的事故率比低估了每位騎士的風險", x=0.01, ha="left",
+    a2.set_title("(b) 騎的人越少，每位騎士的雨天風險越高", fontsize=11)
+    fig.suptitle("圖 8　雨天騎乘量：白天下雨機車變少，晚上沒有", x=0.01, ha="left",
                  fontsize=13, fontweight="bold", y=1.03)
-    fig.text(0.01, -0.06, "圓點 = 以國道汽車流的雨天降幅代入；若機車在雨天減少得比汽車多（合理但本研究無法驗證），真實值會更往右上。"
-             "陰影 = 95% 信賴區間。", fontsize=8, color=MUTED)
+    fig.text(0.01, -0.06, "(a) 準誘發暴露：雙車事故中無肇事因素一方的車種比例，調整時段、日別、月份、年度、縣市；"
+             "95% 叢集穩健信賴區間。(b) 圓點 = 代入 (a) 的占比變化（假設汽車總量不變）。",
+             fontsize=8, color=MUTED)
     save(fig, "fig8_exposure_breakeven.png")
 
 
@@ -607,6 +615,54 @@ def fig_eb_map():
     save(fig, "fig12_eb_hotspots.png")
 
 
+# ------------------------------------------------------------------ 13. police records
+def fig_police():
+    w = pd.read_csv(OUT_TABLES / "police_wet_effects.csv")
+    light = pd.read_csv(OUT_TABLES / "sensitivity_rain_by_light.csv")
+    lt = pd.read_csv(OUT_TABLES / "lighting_rain.csv")
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(12.5, 4.3), width_ratios=[1.2, 1],
+                                 gridspec_kw={"wspace": 0.45})
+    defs = [("測站雨量 ≥ 0.5 mm（主模型）", BLUE), ("警方天候＝雨", ORANGE), ("警方路面＝濕", AQUA)]
+    levels = ["日間", "晨昏", "夜間"]
+    y = np.arange(len(levels))[::-1]
+    for k, (lab, color) in enumerate(defs):
+        for yy, lev in zip(y, levels):
+            if k == 0:
+                r = light[(light.model == "主模型") & (light.light == lev)].iloc[0]
+            else:
+                r = w[(w.indicator == lab) & (w.light == lev)].iloc[0]
+            _dot_ci(a1, yy, r, color, off=0.22 - 0.22 * k, label=lab if yy == y[0] else None)
+    a1.set_yticks(y, ["白天", "晨昏", "夜間"])
+    a1.tick_params(axis="y", length=0)
+    a1.spines["left"].set_visible(False)
+    _log_x(a1, [0.8, 1, 1.25, 1.5, 2])
+    a1.set_xlabel("雨天（路面濕）事故率比")
+    a1.legend(loc="upper right", fontsize=8.5)
+    a1.set_title("(a) 三種「下雨」定義，結論相同", fontsize=11)
+
+    lab2 = {"有照明未開啟或故障": "路燈未開或故障", "無照明": "無路燈"}
+    y2 = np.arange(len(lt))[::-1]
+    for yy, r in zip(y2, lt.itertuples()):
+        a2.plot([r.CI_low, r.CI_high], [yy] * 2, color=INK2, lw=2, solid_capstyle="round")
+        a2.plot(r.OR_rain, yy, "o", color=INK2, ms=7, mec=SURFACE, mew=1.5)
+        a2.text(r.CI_high * 1.03, yy, f"{r.OR_rain:.2f}（雨 {100 * r.share_rain:.1f}% / 無雨 {100 * r.share_dry:.1f}%）",
+                va="center", fontsize=8.5, color=INK2)
+    a2.set_yticks(y2, [lab2[v] for v in lt.lighting])
+    a2.tick_params(axis="y", length=0)
+    a2.spines["left"].set_visible(False)
+    _log_x(a2, [0.5, 0.75, 1, 1.5, 2])
+    a2.set_xlim(0.5, 3.2)
+    a2.set_ylim(-0.6, len(lt) - 0.4)
+    a2.set_xlabel("勝算比（相對「路燈開啟」；> 1 = 雨天在此類道路更危險）")
+    a2.set_title("(b) 夜間雨天的危險與路燈無關", fontsize=11)
+    fig.suptitle("圖 13　善用警方記錄：路面濕的加權估計與路燈", x=0.01, ha="left",
+                 fontsize=13, fontweight="bold", y=1.03)
+    fig.text(0.01, -0.07, "(a) 警方定義：以測站降雨狀態估計「路面濕」的機率，分子分母一致；調整時段、日別、月份等；"
+             "95% 叢集穩健信賴區間。(b) 2023 年 7 月起的夜間事故，僅比較事故間的路燈組成。",
+             fontsize=8, color=MUTED)
+    save(fig, "fig13_police_records.png")
+
+
 if __name__ == "__main__":
     fig_forest()
     fig_heatmap()
@@ -620,3 +676,4 @@ if __name__ == "__main__":
     fig_road_exposure()
     fig_severity()
     fig_eb_map()
+    fig_police()

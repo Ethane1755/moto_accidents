@@ -1,6 +1,6 @@
 """Run the whole pipeline:
-download → clean → weather → panel → traffic → roads → describe → models →
-validate → severity → hotspots → figures → report.
+download → clean → weather → panel → qie → roads → describe → models →
+police_wet → validate → severity → lighting → hotspots → figures → report.
 
     python run_all.py              # everything (downloads are cached)
     python run_all.py --from models  # resume from a step
@@ -17,12 +17,14 @@ STEPS = [
     ("clean", "clean_accidents.py"),
     ("weather", "build_weather.py"),
     ("panel", "build_panel.py"),
-    ("traffic", "build_traffic.py"),
+    ("qie", "exposure_qie.py"),
     ("roads", "build_roads.py"),
     ("describe", "describe.py"),
     ("models", "fit_models.py"),
+    ("police_wet", "police_wet.py"),
     ("validate", "validate.py"),
     ("severity", "severity.py"),
+    ("lighting", "lighting.py"),
     ("hotspots", "hotspots.py"),
     ("figures", "make_figures.py"),
     ("report", "build_report.py"),

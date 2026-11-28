@@ -270,7 +270,6 @@ CLUSTER = "ym"                     # year-month clusters (36)
 SENS_PANELS = {                    # label → panel file (all with road dimensions)
     "排除颱風警報期間": "panel_main_notyphoon",
     "排除颱風與豪雨日": "panel_main_noextreme",
-    "交通量加權暴露": "panel_main_traffic",
 }
 BREAKEVEN_R = [1.0, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5]
 
@@ -453,7 +452,7 @@ def main() -> None:
     sens.append(weather_rows(m, "警方記錄天候（分子分母定義不一）", WEATHER_ORDER,
                              cluster_cov(m, pw[CLUSTER])))
 
-    # whole-model sensitivity: extreme weather excluded, traffic-weighted exposure
+    # whole-model sensitivity: typhoon hours and heavy-rain days excluded
     sens_eff = [effects_table(nb1, "主模型", V["nb1"])]
     light_rows = [{"model": "主模型", "light": k, **v}
                   for k, v in rain_by_light(nb_light, V_light).items()]
@@ -484,17 +483,19 @@ def main() -> None:
     print(sens_df.round(3).to_string(index=False))
 
     # ---- 7. Break-even: how much would riding have to fall in rain?
-    # per-rider IRR = (rate IRR) / r, where r = riders in a rain hour / riders in a dry hour
-    tr = pd.read_csv(OUT_TABLES / "traffic_rain_effect.csv")
-    fw = dict(zip(tr["stratum"], tr["traffic_ratio"]))
-    rain_rows = [("全部", lincom(nb1, {T("weather", "雨"): 1}, V["nb1"]), fw["全部時段"])]
+    # per-rider IRR = (rate IRR) / r, where r = riders in a rain hour / riders in a dry hour.
+    # r is anchored on the quasi-induced exposure estimate of the motorcycles' share of
+    # traffic in rain (exposure_qie.py); it equals r if total traffic does not change.
+    q = pd.read_csv(OUT_TABLES / "qie_moto_share.csv").set_index("light")
     rbl = rain_by_light(nb_light, V_light)
-    rain_rows += [("日間", rbl["日間"], fw["日間（太陽高度 ≥ −0.833°）"]),
-                  ("夜間", rbl["夜間"], fw["夜間"])]
+    rain_rows = [("全部", lincom(nb1, {T("weather", "雨"): 1}, V["nb1"]), q.loc["全部"]),
+                 ("日間", rbl["日間"], q.loc["日間"]), ("夜間", rbl["夜間"], q.loc["天黑"])]
     be = []
-    for lab, r, fw_r in rain_rows:
+    for lab, r, qq in rain_rows:
         row = {"stratum": lab, "rate_IRR": r["IRR"], "CI_low": r["CI_low"], "CI_high": r["CI_high"],
-               "freeway_traffic_ratio": fw_r,
+               "qie_share_ratio": qq["share_ratio"], "qie_low": qq["share_ratio_low"],
+               "qie_high": qq["share_ratio_high"],
+               "per_rider_IRR_qie": r["IRR"] / qq["share_ratio"],
                "r_breakeven_point": r["IRR"],      # per-rider IRR > 1 when r < this
                "r_breakeven_significant": r["CI_low"]}
         for rr in BREAKEVEN_R:
