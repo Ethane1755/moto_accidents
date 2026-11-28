@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-11-28T23:11:58.158096</dc:date>
+    <dc:date>2026-11-28T23:27:05.876563</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -886,7 +886,7 @@ L 246.792738 338.256
 L 246.792738 187.877606 
 L 122.530909 187.877606 
 z
-" clip-path="url(#pf40a588b05)" style="fill: #eb6834"/>
+" clip-path="url(#paeb054845f)" style="fill: #eb6834"/>
    </g>
    <g id="patch_4">
     <path d="M 499.081906 338.256 
@@ -894,7 +894,7 @@ L 623.343735 338.256
 L 623.343735 70.125801 
 L 499.081906 70.125801 
 z
-" clip-path="url(#pf40a588b05)" style="fill: #eb6834"/>
+" clip-path="url(#paeb054845f)" style="fill: #eb6834"/>
    </g>
    <g id="patch_5">
     <path d="M 875.632903 338.256 
@@ -902,7 +902,7 @@ L 999.894732 338.256
 L 999.894732 238.975062 
 L 875.632903 238.975062 
 z
-" clip-path="url(#pf40a588b05)" style="fill: #eb6834"/>
+" clip-path="url(#paeb054845f)" style="fill: #eb6834"/>
    </g>
    <g id="patch_6">
     <path d="M 258.089268 338.256 
@@ -910,7 +910,7 @@ L 382.351097 338.256
 L 382.351097 297.203034 
 L 258.089268 297.203034 
 z
-" clip-path="url(#pf40a588b05)" style="fill: #2a78d6"/>
+" clip-path="url(#paeb054845f)" style="fill: #2a78d6"/>
    </g>
    <g id="patch_7">
     <path d="M 634.640265 338.256 
@@ -918,7 +918,7 @@ L 758.902094 338.256
 L 758.902094 291.022742 
 L 634.640265 291.022742 
 z
-" clip-path="url(#pf40a588b05)" style="fill: #2a78d6"/>
+" clip-path="url(#paeb054845f)" style="fill: #2a78d6"/>
    </g>
    <g id="patch_8">
     <path d="M 1011.191262 338.256 
@@ -926,7 +926,7 @@ L 1135.453091 338.256
 L 1135.453091 263.940152 
 L 1011.191262 263.940152 
 z
-" clip-path="url(#pf40a588b05)" style="fill: #2a78d6"/>
+" clip-path="url(#paeb054845f)" style="fill: #2a78d6"/>
    </g>
    <g id="patch_9">
     <path d="M 71.8848 338.256 
@@ -1545,7 +1545,7 @@ z
   </g>
  </g>
  <defs>
-  <clipPath id="pf40a588b05">
+  <clipPath id="paeb054845f">
    <rect x="71.8848" y="27.216" width="1114.2144" height="311.04"/>
   </clipPath>
  </defs>

@@ -487,6 +487,13 @@ def main() -> None:
     # r is anchored on the quasi-induced exposure estimate of the motorcycles' share of
     # traffic in rain (exposure_qie.py); it equals r if total traffic does not change.
     q = pd.read_csv(OUT_TABLES / "qie_moto_share.csv").set_index("light")
+
+    def per_rider_ci(r, qq):
+        se1 = (np.log(r["CI_high"]) - np.log(r["CI_low"])) / (2 * 1.96)
+        se2 = (np.log(qq["share_ratio_high"]) - np.log(qq["share_ratio_low"])) / (2 * 1.96)
+        est, se = np.log(r["IRR"] / qq["share_ratio"]), np.hypot(se1, se2)
+        return np.exp(est - 1.96 * se), np.exp(est + 1.96 * se)
+
     rbl = rain_by_light(nb_light, V_light)
     rain_rows = [("全部", lincom(nb1, {T("weather", "雨"): 1}, V["nb1"]), q.loc["全部"]),
                  ("日間", rbl["日間"], q.loc["日間"]), ("夜間", rbl["夜間"], q.loc["天黑"])]
@@ -496,6 +503,8 @@ def main() -> None:
                "qie_share_ratio": qq["share_ratio"], "qie_low": qq["share_ratio_low"],
                "qie_high": qq["share_ratio_high"],
                "per_rider_IRR_qie": r["IRR"] / qq["share_ratio"],
+               # CI combining both estimates (log scale, treated as independent)
+               **dict(zip(("per_rider_low", "per_rider_high"), per_rider_ci(r, qq))),
                "r_breakeven_point": r["IRR"],      # per-rider IRR > 1 when r < this
                "r_breakeven_significant": r["CI_low"]}
         for rr in BREAKEVEN_R:

@@ -198,7 +198,9 @@ def summary(d) -> str:
         f"**白天下雨機車變少，晚上沒有。** 以雙車事故中無肇事因素的一方估計路上車種組成（準誘發暴露）："
         f"白天下雨時機車占比降為 {q.loc['日間', 'share_ratio']:.2f} 倍，天黑下雨時沒有減少"
         f"（{q.loc['天黑', 'share_ratio']:.2f} 倍）。所以白天「事故沒增加」主要是騎的人少了，換算每位騎士約 "
-        f"{be.loc['日間', 'per_rider_IRR_qie']:.2f} 倍；夜間的 {be.loc['夜間', 'rate_IRR']:.2f} 倍則不是騎乘量造成的。",
+        f"{be.loc['日間', 'per_rider_IRR_qie']:.2f} 倍（{be.loc['日間', 'per_rider_low']:.2f}–{be.loc['日間', 'per_rider_high']:.2f}，"
+        f"{'不顯著' if be.loc['日間', 'per_rider_low'] <= 1 else '顯著'}）；夜間約 {be.loc['夜間', 'per_rider_IRR_qie']:.2f} 倍"
+        f"（{be.loc['夜間', 'per_rider_low']:.2f}–{be.loc['夜間', 'per_rider_high']:.2f}），不是騎乘量造成的。",
         f"**夜間雨天，更多是別的車撞上機車。** 機車與其他車的事故中，天黑下雨時機車為肇事方的比例從 "
         f"{pct(qf.loc['天黑', 'moto_at_fault_no_rain'], 0)} 降到 {pct(qf.loc['天黑', 'moto_at_fault_rain'], 0)}"
         f"（勝算比 {qf.loc['天黑', 'OR']:.2f}，{pval(qf.loc['天黑', 'p_value'])}）；"
@@ -568,7 +570,8 @@ def sensitivity_section(d) -> str:
     for lab in ["日間", "夜間"]:
         r = be.loc[lab]
         be_rows.append(["白天" if lab == "日間" else "夜間", ci(r, key="rate_IRR"),
-                        f"{r.qie_share_ratio:.2f}", f"**{r.per_rider_IRR_qie:.2f}**",
+                        f"{r.qie_share_ratio:.2f}",
+                        f"**{r.per_rider_IRR_qie:.2f}**（{r.per_rider_low:.2f}–{r.per_rider_high:.2f}）",
                         f"{r['per_rider_IRR_r0.80']:.2f}",
                         "—（已 > 1）" if r.r_breakeven_point >= 1 else pct(1 - r.r_breakeven_point, 0)])
     f_rows = [[("白天" if k == "日間" else "天黑"), n0(r.n_no_rain + r.n_rain), pct(r.moto_at_fault_no_rain),
@@ -613,16 +616,16 @@ def sensitivity_section(d) -> str:
 {table(["光線", "無雨（件）", "雨天（件）", "無雨時機車占比", "雨天時機車占比", "雨天 ÷ 無雨（調整後，95% CI）"], q_rows, "---|---:|---:|---:|---:|---:")}
 
 - **白天下雨時，路上機車占比明顯下降；天黑下雨時沒有。** 可能的解釋是：白天下雨時，部分騎士改搭其他交通工具或延後出門；晚上出門的人（例如下班返家）則照樣騎車。
-- 這是機車占「所有車輛」的比例。若汽車總量在雨天也減少，機車實際減少得更多，所以下表的換算是保守值。
+- 這是機車占「所有車輛」的**比例**，不是機車的**數量**。兩者只有在汽車總量不變時才相等：若下雨時大家都少出門（汽車也減少），機車實際減少得更多，每位騎士的風險會比下表高；若騎士改開車（汽車增加），機車占比會被雙向拉低，機車實際減少得沒有那麼多，每位騎士的風險會比下表低。下表假設汽車總量不變。
 
 設雨天機車量是無雨時的 r 倍，則每位騎士的雨天風險比 = 每小時 IRR ÷ r：
 
 {fig("fig8_exposure_breakeven.png", "雨天騎乘量")}
 
-{table(["光線", "每小時雨天 IRR", "雨天機車占比變化 r", "每位騎士的雨天風險比", "若 r = 0.8", "騎乘量減少超過此比例，風險即 > 1"], be_rows, "---|---:|---:|---:|---:|---:")}
+{table(["光線", "每小時雨天 IRR", "雨天機車占比變化 r", "每位騎士的雨天風險比（95% CI）", "若 r = 0.8", "騎乘量減少超過此比例，風險即 > 1"], be_rows, "---|---:|---:|---:|---:|---:")}
 
-- 白天下雨「事故沒有增加」，主要是因為騎的人少了；換算成每位騎士約 {be.loc['日間', 'per_rider_IRR_qie']:.2f} 倍。
-- 夜間下雨騎乘量沒有減少，所以 {be.loc['夜間', 'rate_IRR']:.2f} 倍幾乎就是每位騎士的風險。
+- 白天下雨「事故沒有增加」，主要是因為騎的人少了；換算成每位騎士約 {be.loc['日間', 'per_rider_IRR_qie']:.2f} 倍，但信賴區間（{be.loc['日間', 'per_rider_low']:.2f}–{be.loc['日間', 'per_rider_high']:.2f}）包含 1，**不顯著**。所以只能說白天下雨並不比較安全，不能說它確定比較危險。信賴區間同時考慮事故率比與機車占比兩個估計的不確定性（視為獨立）。
+- 夜間下雨騎乘量沒有減少，每位騎士的風險約 {be.loc['夜間', 'per_rider_IRR_qie']:.2f} 倍（{be.loc['夜間', 'per_rider_low']:.2f}–{be.loc['夜間', 'per_rider_high']:.2f}），明確大於 1。
 
 同一批事故還能回答「誰撞誰」。在 {n0(d['qie_meta']['n_mixed'])} 件機車與其他車的雙車事故中，機車是肇事方的比例：
 
