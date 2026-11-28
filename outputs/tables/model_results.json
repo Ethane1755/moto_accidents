@@ -1,0 +1,47 @@
+{
+  "poisson_M1": {
+    "pearson_chi2_df": 1.117707292499964,
+    "deviance_df": 0.36690678035871116,
+    "cameron_trivedi": {
+      "alpha": 0.011764694763523266,
+      "t": 14.382945448752654,
+      "p_one_sided": 4.0318946450463757e-47
+    }
+  },
+  "nb_M1": {
+    "alpha": 0.01647176262002451,
+    "alpha_CI": [
+      0.01232024899715315,
+      0.020623276242895866
+    ],
+    "LR_vs_poisson": 133.59523071148578,
+    "p": 3.3495519028776533e-31
+  },
+  "nb_M0": {
+    "alpha": 0.605288004226621
+  },
+  "zinb_M1": {
+    "pi_inflate": 0.0006523151077254135,
+    "alpha": 0.016382528883264243,
+    "converged": true,
+    "vuong_z": 0.1906022191244886,
+    "vuong_p": 0.848837251458165,
+    "vuong_bic_z": -9.752009831275002,
+    "vuong_bic_p": 1.8085174492597332e-22
+  },
+  "H4_night_x_rain": {
+    "ratio_of_IRRs": 1.446874582463095,
+    "CI": [
+      1.3357215135865577,
+      1.5672773374418634
+    ],
+    "p": 1.329915459298374e-19,
+    "LR": 85.58792946559697,
+    "df": 2,
+    "LR_p": 2.5990656994674384e-19
+  },
+  "n_cells": 54680,
+  "n_accidents": 58328,
+  "formula_M0": "y ~ period + weather + light + road_form + road_class + county + daytype + C(year) + C(month)",
+  "formula_M1": "y ~ period + weather + light + road_form + road_class + county + daytype + C(year) + C(month) + period:daytype + county:road_class + county:road_form + road_form:road_class"
+}
