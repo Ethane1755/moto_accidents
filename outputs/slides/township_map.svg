@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-11-29T00:09:01.443233</dc:date>
+    <dc:date>2026-11-29T10:42:23.707893</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -1838,7 +1838,7 @@ L 247.906084 373.544151
 L 248.078733 373.65283 
 L 248.276046 373.68 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #6e9fdd; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #6e9fdd; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_4">
     <path d="M 291.068334 257.542642 
@@ -4073,7 +4073,7 @@ L 290.525723 257.488302
 L 290.760032 257.515472 
 L 290.969678 257.529057 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #f8d3bf; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #f8d3bf; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_5">
     <path d="M 427.115746 147.464151 
@@ -7246,7 +7246,7 @@ L 426.48681 146.975094
 L 426.795112 147.192453 
 L 427.017089 147.369057 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #dce8f7; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #dce8f7; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_6">
     <path d="M 440.348058 198.556981 
@@ -10025,7 +10025,7 @@ L 439.238172 198.285283
 L 439.694459 198.407547 
 L 440.150745 198.516226 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #a8c7ee; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #a8c7ee; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_7">
     <path d="M 315.461171 69.799245 
@@ -11915,7 +11915,7 @@ L 315.004885 69.717736
 L 315.21453 69.772075 
 L 315.461171 69.799245 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #f8d3bf; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #f8d3bf; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_8">
     <path d="M 323.538678 237.844528 
@@ -13702,7 +13702,7 @@ L 322.83575 237.858113
 L 323.156384 237.830943 
 L 323.452354 237.844528 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #a8c7ee; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #a8c7ee; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_9">
     <path d="M 443.344752 316.74566 
@@ -15351,7 +15351,7 @@ L 442.67882 316.419623
 L 443.061114 316.677736 
 L 443.344752 316.74566 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #a8c7ee; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #a8c7ee; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_10">
     <path d="M 340.729586 352.77283 
@@ -17012,7 +17012,7 @@ L 340.16231 351.889811
 L 340.334959 352.215849 
 L 340.606265 352.569057 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #6e9fdd; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #6e9fdd; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_11">
     <path d="M 440.348058 432.108679 
@@ -18717,7 +18717,7 @@ L 439.854776 432.149434
 L 440.027425 432.095094 
 L 440.23707 432.095094 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #6e9fdd; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #6e9fdd; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_12">
     <path d="M 196.062056 147.382642 
@@ -20489,7 +20489,7 @@ L 195.630433 147.369057
 L 195.938735 147.355472 
 L 196.062056 147.382642 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #c4501f; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #c4501f; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_13">
     <path d="M 302.623485 62.58566 
@@ -21510,7 +21510,7 @@ L 301.920557 62.164528
 L 302.130202 62.300377 
 L 302.500164 62.517736 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #dce8f7; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #dce8f7; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_14">
     <path d="M 166.9707 186.099623 
@@ -22049,7 +22049,7 @@ L 166.132119 185.76
 L 166.514413 185.923019 
 L 166.9707 186.099623 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #ee8a5c; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #ee8a5c; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_15">
     <path d="M 153.849376 224.164528 
@@ -23052,7 +23052,7 @@ L 134.870318 222.656604
 L 136.942106 219.382642 
 L 153.849376 224.164528 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #f8d3bf; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #f8d3bf; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_16">
     <path d="M 255.416316 289.507925 
@@ -25142,7 +25142,7 @@ L 254.799712 289.073208
 L 255.108014 289.304151 
 L 255.416316 289.507925 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #a8c7ee; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #a8c7ee; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_17">
     <path d="M 227.064884 225.101887 
@@ -26252,7 +26252,7 @@ L 226.583933 227.778113
 L 226.830574 226.02566 
 L 226.892235 225.482264 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #c4501f; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #c4501f; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_18">
     <path d="M 616.228061 307.276981 
@@ -28870,23 +28870,13 @@ L 615.38948 306.74717
 L 615.697782 307.046038 
 L 616.228061 307.276981 
 z
-" clip-path="url(#pe24d396fb6)" style="fill: #6e9fdd; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pd852693b48)" style="fill: #6e9fdd; stroke: #aeb5bf; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="matplotlib.axis_1"/>
    <g id="matplotlib.axis_2"/>
-   <g id="line2d_1">
-    <path d="M 197.496787 225.135215 
-L 143.235672 209.920121 
-" clip-path="url(#pe24d396fb6)" style="fill: none; stroke: #6b6a66; stroke-linecap: square"/>
-   </g>
-   <g id="line2d_2">
-    <path d="M 161.703623 326.642128 
-L 107.442508 341.857223 
-" clip-path="url(#pe24d396fb6)" style="fill: none; stroke: #6b6a66; stroke-linecap: square"/>
-   </g>
    <g id="text_1">
     <!-- 峨眉鄉 -->
-    <g style="fill: #16202e" transform="translate(229.863529 431.740626) scale(0.2 -0.2)">
+    <g style="fill: #16202e" transform="translate(233.486173 425.760248) scale(0.2 -0.2)">
      <defs>
       <path id="NotoSansCJKTC-Regular-3ef6" d="M 2554 3482 
 L 6042 3482 
@@ -29490,7 +29480,7 @@ z
    </g>
    <g id="text_3">
     <!-- 新埔鎮 -->
-    <g style="fill: #16202e" transform="translate(341.109978 211.194354) scale(0.2 -0.2)">
+    <g style="fill: #16202e" transform="translate(316.058133 214.882274) scale(0.2 -0.2)">
      <defs>
       <path id="NotoSansCJKTC-Regular-4e8e" d="M 3821 3213 
 L 6138 3213 
@@ -29683,7 +29673,7 @@ z
    </g>
    <g id="text_4">
     <!-- 關西鎮 -->
-    <g style="fill: #16202e" transform="translate(432.895532 270.322636) scale(0.2 -0.2)">
+    <g style="fill: #16202e" transform="translate(433.316151 279.150743) scale(0.2 -0.2)">
      <defs>
       <path id="NotoSansCJKTC-Regular-a7ef" d="M 2534 2022 
 L 2790 2106 
@@ -29970,7 +29960,7 @@ z
    </g>
    <g id="text_5">
     <!-- 湖口鄉 -->
-    <g style="fill: #16202e" transform="translate(299.318819 151.236994) scale(0.2 -0.2)">
+    <g style="fill: #16202e" transform="translate(280.731588 153.044643) scale(0.2 -0.2)">
      <defs>
       <path id="NotoSansCJKTC-Regular-5d38" d="M 2598 5210 
 L 3040 5210 
@@ -30109,7 +30099,7 @@ z
    </g>
    <g id="text_6">
     <!-- 芎林鄉 -->
-    <g style="fill: #16202e" transform="translate(345.429131 301.094295) scale(0.2 -0.2)">
+    <g style="fill: #16202e" transform="translate(375.647483 335.558194) scale(0.2 -0.2)">
      <defs>
       <path id="NotoSansCJKTC-Regular-8377" d="M 1427 2534 
 L 4883 2534 
@@ -30269,7 +30259,7 @@ z
    </g>
    <g id="text_7">
     <!-- 橫山鄉 -->
-    <g style="fill: #16202e" transform="translate(410.381443 381.828216) scale(0.2 -0.2)">
+    <g style="fill: #16202e" transform="translate(388.743362 405.315309) scale(0.2 -0.2)">
      <defs>
       <path id="NotoSansCJKTC-Regular-569b" d="M 2291 3315 
 L 6150 3315 
@@ -30404,7 +30394,7 @@ z
    </g>
    <g id="text_8">
     <!-- 北埔鄉 -->
-    <g style="fill: #16202e" transform="translate(319.070499 441.600193) scale(0.2 -0.2)">
+    <g style="fill: #16202e" transform="translate(301.909501 415.526) scale(0.2 -0.2)">
      <defs>
       <path id="NotoSansCJKTC-Regular-2d2f" d="M 410 3750 
 L 2298 3750 
@@ -30470,7 +30460,7 @@ z
    </g>
    <g id="text_9">
     <!-- 五峰鄉 -->
-    <g style="fill: #16202e" transform="translate(380.31753 559.825705) scale(0.2 -0.2)">
+    <g style="fill: #16202e" transform="translate(391.164663 581.593561) scale(0.2 -0.2)">
      <defs>
       <path id="NotoSansCJKTC-Regular-25d1" d="M 768 4755 
 L 5600 4755 
@@ -30615,7 +30605,7 @@ z
    </g>
    <g id="text_10">
     <!-- 竹北市 -->
-    <g style="fill: #fcfcfb" transform="translate(238.822581 224.838039) scale(0.2 -0.2)">
+    <g style="fill: #fcfcfb" transform="translate(177.293295 193.569104) scale(0.2 -0.2)">
      <defs>
       <path id="NotoSansCJKTC-Regular-412c" d="M 2931 4154 
 L 3424 4154 
@@ -30671,7 +30661,7 @@ z
    </g>
    <g id="text_11">
     <!-- 新豐鄉 -->
-    <g style="fill: #16202e" transform="translate(227.3874 120.776823) scale(0.2 -0.2)">
+    <g style="fill: #16202e" transform="translate(213.388019 122.334846) scale(0.2 -0.2)">
      <defs>
       <path id="NotoSansCJKTC-Regular-96e7" d="M 474 2534 
 L 5952 2534 
@@ -30784,9 +30774,14 @@ z
      <use xlink:href="#NotoSansCJKTC-Regular-9f5f" transform="translate(200 0)"/>
     </g>
    </g>
+   <g id="line2d_1">
+    <path d="M 167.56061 205.456222 
+L 123.165153 205.456222 
+" clip-path="url(#pd852693b48)" style="fill: none; stroke: #6b6a66; stroke-linecap: square"/>
+   </g>
    <g id="text_12">
     <!-- 北區 -->
-    <g style="fill: #16202e" transform="translate(109.670394 213.716348) scale(0.2 -0.2)">
+    <g style="fill: #16202e" transform="translate(85.900253 213.056222) scale(0.2 -0.2)">
      <defs>
       <path id="NotoSansCJKTC-Regular-2d86" d="M 2771 3891 
 L 2771 3149 
@@ -30870,7 +30865,7 @@ z
    </g>
    <g id="text_13">
     <!-- 香山區 -->
-    <g style="fill: #16202e" transform="translate(63.87723 353.260996) scale(0.2 -0.2)">
+    <g style="fill: #16202e" transform="translate(135.228287 306.662412) scale(0.2 -0.2)">
      <defs>
       <path id="NotoSansCJKTC-Regular-ae9d" d="M 1312 2022 
 L 5184 2022 
@@ -30954,7 +30949,7 @@ z
    </g>
    <g id="text_14">
     <!-- 寶山鄉 -->
-    <g style="fill: #16202e" transform="translate(219.965032 355.631555) scale(0.2 -0.2)">
+    <g style="fill: #16202e" transform="translate(219.019405 343.412677) scale(0.2 -0.2)">
      <defs>
       <path id="NotoSansCJKTC-Regular-3d4f" d="M 474 4947 
 L 5933 4947 
@@ -31091,14 +31086,14 @@ z
    </g>
    <g id="text_15">
     <!-- 東區 -->
-    <g style="fill: #fcfcfb" transform="translate(233.791657 295.181163) scale(0.2 -0.2)">
+    <g style="fill: #fcfcfb" transform="translate(226.223459 265.527834) scale(0.2 -0.2)">
      <use xlink:href="#NotoSansCJKTC-Regular-5178"/>
      <use xlink:href="#NotoSansCJKTC-Regular-2d86" transform="translate(100 0)"/>
     </g>
    </g>
    <g id="text_16">
     <!-- 尖石鄉 -->
-    <g style="fill: #16202e" transform="translate(574.353549 536.449104) scale(0.2 -0.2)">
+    <g style="fill: #16202e" transform="translate(589.342143 603.357956) scale(0.2 -0.2)">
      <defs>
       <path id="NotoSansCJKTC-Regular-3d85" d="M 346 2093 
 L 6048 2093 
@@ -31212,7 +31207,7 @@ L 52.8768 512.185263
 L 52.8768 488.993684 
 L 15.552 488.993684 
 z
-" clip-path="url(#p39b6f77651)" style="fill: #c4501f"/>
+" clip-path="url(#p74fdf9d624)" style="fill: #c4501f"/>
    </g>
    <g id="patch_20">
     <path d="M 15.552 546.290526 
@@ -31220,7 +31215,7 @@ L 52.8768 546.290526
 L 52.8768 523.098947 
 L 15.552 523.098947 
 z
-" clip-path="url(#p39b6f77651)" style="fill: #ee8a5c"/>
+" clip-path="url(#p74fdf9d624)" style="fill: #ee8a5c"/>
    </g>
    <g id="patch_21">
     <path d="M 15.552 580.395789 
@@ -31228,7 +31223,7 @@ L 52.8768 580.395789
 L 52.8768 557.204211 
 L 15.552 557.204211 
 z
-" clip-path="url(#p39b6f77651)" style="fill: #f8d3bf"/>
+" clip-path="url(#p74fdf9d624)" style="fill: #f8d3bf"/>
    </g>
    <g id="patch_22">
     <path d="M 15.552 614.501053 
@@ -31236,7 +31231,7 @@ L 52.8768 614.501053
 L 52.8768 591.309474 
 L 15.552 591.309474 
 z
-" clip-path="url(#p39b6f77651)" style="fill: #dce8f7"/>
+" clip-path="url(#p74fdf9d624)" style="fill: #dce8f7"/>
    </g>
    <g id="patch_23">
     <path d="M 15.552 648.606316 
@@ -31244,7 +31239,7 @@ L 52.8768 648.606316
 L 52.8768 625.414737 
 L 15.552 625.414737 
 z
-" clip-path="url(#p39b6f77651)" style="fill: #a8c7ee"/>
+" clip-path="url(#p74fdf9d624)" style="fill: #a8c7ee"/>
    </g>
    <g id="patch_24">
     <path d="M 15.552 682.711579 
@@ -31252,7 +31247,7 @@ L 52.8768 682.711579
 L 52.8768 659.52 
 L 15.552 659.52 
 z
-" clip-path="url(#p39b6f77651)" style="fill: #6e9fdd"/>
+" clip-path="url(#p74fdf9d624)" style="fill: #6e9fdd"/>
    </g>
    <g id="text_17">
     <!-- 每年事故（件） -->
@@ -31887,10 +31882,10 @@ z
   </g>
  </g>
  <defs>
-  <clipPath id="pe24d396fb6">
+  <clipPath id="pd852693b48">
    <rect x="6.505786" y="0" width="764.588427" height="720"/>
   </clipPath>
-  <clipPath id="p39b6f77651">
+  <clipPath id="p74fdf9d624">
    <rect x="15.552" y="439.2" width="233.28" height="259.2"/>
   </clipPath>
  </defs>

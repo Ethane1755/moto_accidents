@@ -67,6 +67,19 @@ def towns():
     return json.loads((PROCESSED / "hsinchu_towns.geojson").read_text())["features"]
 
 
+def label_point(ring, n=80):
+    """Point inside the polygon farthest from its edge (its visual centre)."""
+    xy = ring * [COS, 1]
+    seg = np.concatenate([np.linspace(a, b, 8, endpoint=False) for a, b in zip(xy[:-1], xy[1:])])
+    (x0, y0), (x1, y1) = xy.min(0), xy.max(0)
+    gx, gy = np.meshgrid(np.linspace(x0, x1, n), np.linspace(y0, y1, n))
+    cand = np.column_stack([gx.ravel(), gy.ravel()])
+    cand = cand[MplPath(xy).contains_points(cand)]
+    d, _ = cKDTree(seg).query(cand)
+    bx, by = cand[d.argmax()]
+    return bx / COS, by
+
+
 def draw_towns(ax, fill=LAND, lw=0.8, colors=None):
     for f in towns():
         c = fill if colors is None else colors.get(f["properties"]["town"], fill)
@@ -125,20 +138,18 @@ def township_map():
     ax = fig.add_axes([0, 0, 1, 1])
     draw_towns(ax, colors=colors, lw=1.2)
     map_axes(ax, 120.80, 121.42, 24.46, 24.99)
-    offsets = {"北區": (-0.055, 0.014), "香山區": (-0.055, -0.014)}
-    nudge = {"峨眉鄉": (-0.004, 0.0), "北埔鄉": (0.014, -0.006)}
+    # 北區 is too small for its label: put it outside on a level leader line
+    offsets = {"北區": (-0.05, 0.0)}
     for f in towns():
         t = f["properties"]["town"]
         ring = np.array(max((p[0] for p in f["geometry"]["coordinates"]), key=len))
-        x, y = ring[:, 0].mean(), ring[:, 1].mean()
+        # 竹東鎮 is a long thin strip whose widest spot is at its edge
+        x, y = ring.mean(0) if t == "竹東鎮" else label_point(ring)
         dx, dy = offsets.get(t, (0, 0))
-        x, y = x + nudge.get(t, (0, 0))[0], y + nudge.get(t, (0, 0))[1]
         v = per_year.get(t, 0)
         col = "#FCFCFB" if v >= 4000 and t not in offsets else INK
-        if t == "東區":
-            y -= 0.004
-        if t in ("北區", "香山區"):
-            ax.plot([x, x + dx * 0.8], [y, y + dy * 0.8], color=MUTED, lw=1)
+        if t in offsets:
+            ax.plot([x, x + dx * 0.72], [y, y + dy], color=MUTED, lw=1, zorder=3)
         ax.text(x + dx, y + dy, t, ha="center", va="center", fontsize=20, color=col, zorder=3)
     lax = fig.add_axes([0.02, 0.03, 0.3, 0.36])
     lax.axis("off")
